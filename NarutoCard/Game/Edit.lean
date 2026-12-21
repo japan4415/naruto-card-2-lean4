@@ -1,0 +1,90 @@
+import NarutoCard.Game.Plan
+import NarutoCard.Core.Piles
+
+namespace NarutoCard
+
+/-- A finite sequence of edits carries its preservation proof. Failure
+    yields no edit, including when a later premise of the same step fails. -/
+structure Edit (cfg : Config) (start : Board) where
+  board : Board
+  keep : Board.OK cfg start → Board.OK cfg board
+
+namespace Edit
+variable {cfg : Config} {b : Board}
+
+def begin (cfg : Config) (b : Board) : Edit cfg b := ⟨b, id⟩
+
+def info (e : Edit cfg b) (p : Seat) (f : Info → Info) : Edit cfg b :=
+  ⟨e.board.set p { e.board p with info := f (e.board p).info },
+   fun h => (e.keep h).set ((e.keep h p).info _)⟩
+
+def status (e : Edit cfg b) (c : CardId) (f : Status → Status) : Edit cfg b :=
+  e.info c.owner (fun i => i.modify c f)
+
+def read (e : Edit cfg b) (c : CardId) := (e.board c.owner).info.status c
+
+@[simp] theorem read_status (e : Edit cfg b) (c : CardId) (f : Status → Status) :
+    (e.status c f).read c = f (e.read c) := by
+  simp [read, status, info, Board.set]
+
+theorem read_other (e : Edit cfg b) {c j : CardId} (ne : j ≠ c) (f : Status → Status) :
+    (e.status c f).read j = e.read j := by
+  simp only [read, status, info, Board.set]
+  split
+  · next h => rw [Info.unchanged _ ne, h]
+  · rfl
+
+def pay (e : Edit cfg b) (p : Seat) (n : Nat) (picks : List CardId) :
+    Plan (Edit cfg b) := do
+  let s := e.board p
+  let hp ← Plan.need (s.chakra.CanPay n picks) "chakra"
+  let t := { s.chakra with spent := picks ++ s.chakra.spent }
+  have hpay : s.chakra.payChakra n picks = some t :=
+    Chakra.pay_spec.mpr ⟨hp.down, rfl, rfl⟩
+  return ⟨e.board.set p { s with chakra := t }, fun h =>
+    (e.keep h).set ((e.keep h p).chakra rfl (Chakra.pay_valid (e.keep h p).2.2.2.1 hpay))⟩
+
+def recover (e : Edit cfg b) (p : Seat) : Edit cfg b :=
+  let s := e.board p
+  ⟨e.board.set p { s with chakra := s.chakra.recover }, fun h =>
+    (e.keep h).set ((e.keep h p).chakra rfl
+      ⟨(e.keep h p).2.2.2.1.1, .nil, List.nil_subset _⟩)⟩
+
+def move (e : Edit cfg b) (p : Seat) (src dst : Zone) (c : CardId) :
+    Plan (Edit cfg b) := do
+  let s := e.board p
+  let valid ← Plan.need (src ≠ dst ∧ c ∈ s.zones src) "zone or individual"
+  let z := s.zones.transfer src dst c
+  have moved : s.zones.move src dst c = some z := by
+    rw [Zones.move, ite_eq_left valid.down]
+  let bounded ← Plan.need (cfg.edition = .demo → (z .support).length ≤ 5) "support full"
+  return ⟨e.board.set p { s with zones := z }, fun h =>
+    (e.keep h).set ((e.keep h p).zones (Zones.move_perm moved) bounded.down)⟩
+
+def shuffle (e : Edit cfg b) (p : Seat) (xs : List CardId) : Plan (Edit cfg b) := do
+  let s := e.board p
+  let valid ← Plan.need (xs.Perm (s.zones .deck)) "not a permutation"
+  let z := s.zones.put .deck xs
+  have perm : s.zones.shuffle xs = some z := by
+    rw [Zones.shuffle, ite_eq_left valid.down]
+  return ⟨e.board.set p { s with zones := z }, fun h =>
+    (e.keep h).set ((e.keep h p).zones (Zones.shuffle_perm perm) (e.keep h p).2.2.2.2)⟩
+
+theorem draw_top {z w : Zones} {x : CardId} {xs : List CardId}
+    (top : z .deck = x :: xs) (move : z.move .deck .hand x = some w) :
+    Draw ⟨z .deck, z .hand⟩ () ⟨w .deck, w .hand⟩ := by
+  obtain ⟨_, _, deck, hand, _⟩ := Zones.move_spec.mp move
+  rw [deck, hand, top, List.erase_cons_head]
+  constructor
+
+def draw (e : Edit cfg b) (p : Seat) : Nat → Plan (Edit cfg b)
+  | 0 => .give e
+  | n + 1 => do
+    match (e.board p).zones .deck with
+    | [] => .question "deck exhaustion during draw"
+    | c :: _ =>
+      let t ← e.move p .deck .hand c
+      t.draw p n
+
+end Edit
+end NarutoCard
