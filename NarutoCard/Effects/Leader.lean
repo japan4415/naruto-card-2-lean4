@@ -44,4 +44,31 @@ theorem cycle_pending (e f : Edit cfg b) (t : Turn) (dst : Destination)
     (e.cycle t dst).eval = .ok (f, .choose t.actor (.hand dst)) := by
   simp [cycle, Bind.bind, Plan.eval_bind, h, nonempty, Pure.pure, Plan.eval]
 
+/-- With exactly one card, the draw succeeds and empties the deck.
+    Whether the player can still choose a card depends on the ruling. -/
+theorem cycle_last (e : Edit cfg b) (t : Turn) (dst : Destination) (c : CardId)
+    (last : (e.board t.actor).zones .deck = [c]) :
+    ∃ f, (e.draw t.actor 1).eval = .ok f ∧
+      (f.board t.actor).zones .deck = [] ∧
+      (f.board t.actor).zones .hand = c :: (e.board t.actor).zones .hand ∧
+      (e.cycle t dst).eval = (match cfg.rulings.loseDuringEffect with
+        | none => .unresolved "empty before choice"
+        | some true => .ok (f, .won t.actor.other)
+        | some false => .ok (f, .choose t.actor (.hand dst))) := by
+  have draw : ∃ f, (e.draw t.actor 1).eval = .ok f := by
+    simp [Edit.draw, last, Plan.eval]
+  obtain ⟨f, h⟩ := draw
+  have piles : (f.board t.actor).zones .deck = [] ∧
+      (f.board t.actor).zones .hand = c :: (e.board t.actor).zones .hand := by
+    simp only [Edit.draw] at h
+    split at h
+    · cases h
+      simp [Board.set, dealMore, last]
+    · contradiction
+  refine ⟨f, h, piles.1, piles.2, ?_⟩
+  simp [cycle, Bind.bind, Plan.eval_bind, h, piles.1, Plan.known]
+  cases cfg.rulings.loseDuringEffect with
+  | none => rfl
+  | some now => cases now <;> rfl
+
 end NarutoCard.Edit
