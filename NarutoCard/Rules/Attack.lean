@@ -45,6 +45,25 @@ def declare (e : Edit cfg b) (t : Turn) (src dst : CardId) :
     let _ ← Plan.need (t.personal > 1) "first turn"
   return (e.rest src, ⟨e.ref src, e.ref dst, fresh, false⟩)
 
+/-- Isolate the unresolved priority between haste and the first-turn ban.
+    The other attack requirements are the same under both hypotheses. -/
+theorem first_haste (e : Edit cfg b) (t : Turn) (src dst : CardId)
+    (turn : t.personal = 1) (fresh : (e.read src).entered = t.number)
+    (here : e.present t.actor src = true) (there : e.present t.actor.other dst = true)
+    (ready : (e.read src).orientation = .active)
+    (free : (e.read src).blockedTurn ≠ some t.number)
+    (target : dst = (cfg.roster t.actor.other).leader ∨ (e.read dst).orientation = .rested)
+    (rush : (e.haste src).eval = .ok true) :
+    (e.declare t src dst).eval = (match cfg.rulings.firstHaste with
+      | none => .unresolved "first attack with haste"
+      | some false => .illegal "first turn"
+      | some true => .ok (e.rest src, ⟨e.ref src, e.ref dst, true, false⟩)) := by
+  simp [declare, turn, fresh, here, there, ready, free, target, Bind.bind, Plan.need,
+    Plan.eval_bind, Plan.eval, rush, Plan.known]
+  cases cfg.rulings.firstHaste with
+  | none => rfl
+  | some allowed => cases allowed <;> rfl
+
 def hit (e : Edit cfg b) (c : CardId) (d : Nat) : Plan (Edit cfg b) := do
   let hp ← Plan.printed ((cfg.card c).bind CardDef.hp) "target HP"
   let total := (e.read c).wounds + d
