@@ -78,12 +78,19 @@ theorem attack_boost (e : Edit cfg b) (a : Attack) (n : Nat)
     represented card pool. -/
 def openWindow (e : Edit cfg b) (t : Turn) (a : Attack) : Plan Control := do
   let p := t.actor
-  if ((e.board p).zones .support).isEmpty &&
-      ((e.board p.other).zones .support).isEmpty &&
-      ((e.board p).zones .hand).all (fun c => ((cfg.card c).bind CardDef.support).isNone) then
+  if !(e.candidate t ⟨some a, .first, false, []⟩ ||
+       e.candidate t ⟨some a, .second, false, []⟩) then
     return .combat a
   let defender ← Plan.known cfg.rulings.defenderFirst "first response"
   return .window { attack := some a, priority := if defender then p.other else p }
+
+theorem no_skipped_response {e : Edit cfg b} {t : Turn} {a : Attack}
+    {p : Seat} {r : Reply} {result : Edit cfg b × Window}
+    (ok : (e.respond t ⟨some a, p, false, []⟩ r).eval = .ok result) :
+    (e.openWindow t a).eval ≠ .ok (.combat a) := by
+  have candidate := respond_candidate ok
+  cases p <;> simp [openWindow, candidate, Plan.known, Bind.bind, Pure.pure] <;>
+    split <;> simp [Plan.bind, Plan.eval]
 
 def automatic (e : Edit cfg b) (t : Turn) (ctrl : Control) : Plan (Edit cfg b × Control) := do
   match ctrl with
