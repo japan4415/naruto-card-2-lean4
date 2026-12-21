@@ -40,4 +40,14 @@ private def wrongColor (n : CardNo) : Option CardDef :=
   else demo.catalog n
 #guard !checkDeck { demo with catalog := wrongColor } .first
 
+-- Keep kind, color and size valid, varying only identity or copy count.
+private def altered (f : List CardId → List CardId) (p : Seat) : Roster :=
+  let r := roster 30 p
+  { r with deck := f r.deck }
+#guard !checkDeck { demo with roster := altered (fun xs => ⟨.first, 8⟩ :: xs.drop 1) } .first
+private def repeats (limit : Nat) (c : CardId) : CardKey :=
+  if 7 ≤ c.serial ∧ c.serial < 7 + limit then ⟨"X", "test"⟩ else key c
+#guard checkDeck { demo with key := repeats 4 } .first
+#guard !checkDeck { demo with key := repeats 5 } .first
+
 end NarutoCard.Fixture
