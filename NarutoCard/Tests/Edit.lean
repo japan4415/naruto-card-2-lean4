@@ -29,4 +29,11 @@ def refused {α : Type} (plan : Plan α) : Bool :=
 #guard refused (edit.shuffle .second ((board .first).zones .deck))
 #guard refused (edit.move .first .hand .field (id2 8))
 
+#guard succeeds (edit.draw .first 24) fun e =>
+  (e.board .first).zones .deck == [id1 36] &&
+  ((e.board .first).zones .hand).head? == some (id1 35)
+#guard match (edit.draw .first 26).eval with
+  | .unresolved _ => true
+  | _ => false
+
 end NarutoCard.Fixture

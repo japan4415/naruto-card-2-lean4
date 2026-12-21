@@ -55,7 +55,13 @@ private theorem focus_put (z : Zones) (k : Zone) (xs : List CardId) :
 
 /-- Remove one occurrence, leaving all other cards in relative order. -/
 def transfer (z : Zones) (src dst : Zone) (c : CardId) : Zones :=
-  put (put z src ((z src).erase c)) dst (c :: z dst)
+  fun k => if k = dst then c :: z dst
+           else if k = src then (z src).erase c else z k
+
+-- Branch before reading a zone, so a chain of moves reads only one
+-- predecessor per lookup. The two-update expression is definitionally equal.
+theorem transfer_eq (z : Zones) (src dst : Zone) (c : CardId) :
+    transfer z src dst c = put (put z src ((z src).erase c)) dst (c :: z dst) := rfl
 
 variable {z w : Zones} {src dst : Zone} {c : CardId}
 
@@ -72,16 +78,16 @@ theorem move_spec : move z src dst c = some w ↔
     · next h =>
       intro e
       obtain rfl := Option.some.inj e
-      exact ⟨h.1, h.2, by rw [transfer, put_other h.1, put_same],
-        put_same .., fun j a b => by rw [transfer, put_other b, put_other a]⟩
+      exact ⟨h.1, h.2, by rw [transfer_eq, put_other h.1, put_same],
+        by rw [transfer_eq, put_same], fun j a b => by rw [transfer_eq, put_other b, put_other a]⟩
     · simp
   · rintro ⟨ne, mem, a, b, rest⟩
     rw [move, ite_eq_left ⟨ne, mem⟩]
     congr 1
     funext j
     by_cases h : j = dst
-    · subst j; rw [transfer, put_same, b]
-    · rw [transfer, put_other h]
+    · subst j; rw [transfer_eq, put_same, b]
+    · rw [transfer_eq, put_other h]
       by_cases e : j = src
       · subst j; rw [put_same, a]
       · rw [put_other e, rest j e h]
