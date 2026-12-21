@@ -20,3 +20,4 @@ import NarutoCard.Tests.Victory
 import NarutoCard.Tests.Actions
 import NarutoCard.Tests.Step
 import NarutoCard.Tests.Replay
+import NarutoCard.Tests.Progress
