@@ -32,3 +32,4 @@ import NarutoCard.Game.Step
 import NarutoCard.Game.Replay
 import NarutoCard.Game.Progress
 import NarutoCard.Cards.Registry
+import NarutoCard.Game.Premises
