@@ -71,4 +71,18 @@ theorem cycle_last (e : Edit cfg b) (t : Turn) (dst : Destination) (c : CardId)
   | none => rfl
   | some now => cases now <;> rfl
 
+/-- Returning a chosen card replenishes an empty deck. Exiling it cannot.
+    The choice may be any hand card, including the one just drawn. -/
+theorem select_empty (e : Edit cfg b) (p : Seat) (dst : Destination) (c : CardId)
+    (hb : Board.OK cfg b) (empty : (e.board p).zones .deck = [])
+    (mem : c ∈ (e.board p).zones .hand) :
+    ∃ f, (e.selectHand p dst c).eval = .ok f ∧
+      (f.board p).zones .hand = ((e.board p).zones .hand).erase c ∧
+      (f.board p).zones .deck = (if dst = .top then [c] else []) ∧
+      (f.board p).zones .exile =
+        (if dst = .exile then c :: (e.board p).zones .exile else (e.board p).zones .exile) := by
+  have row := (e.keep hb p).2.2.2.2
+  cases dst <;> simp [selectHand, move, Plan.need, Plan.eval, Bind.bind, Plan.bind,
+    Pure.pure, mem, Board.set, Zones.transfer, empty, row]
+
 end NarutoCard.Edit
