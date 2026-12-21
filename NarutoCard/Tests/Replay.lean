@@ -39,4 +39,41 @@ private def round12 := (List.replicate 12 roundInputs).flatten
   | .illegal "game over" => true
   | _ => false
 
+-- On the second player's twelfth main phase, one card remains.
+-- Keep the demo schedule fixed while comparing two leader effects.
+private def beforeLast := (List.replicate 11 roundInputs).flatten ++ openingMoves
+
+private def lastDraw (number : CardNo) (leader : CardDef) (cost : List CardId)
+    (now : Option Bool) : Record :=
+  let cfg := install demo (id2 0) number leader
+  ⟨{ cfg with rulings := { loseDuringEffect := now } }, setup,
+    beforeLast ++ [.play .second (.main 0 cost none)]⟩
+
+private def lastTop := lastDraw "N-012" Cards.n012 []
+
+#guard ok (record beforeLast).run fun s =>
+  s.control == .phase .main && s.turn.actor == .second &&
+  (s.board .second).zones .deck == [id2 36]
+#guard match (lastTop none).run with
+  | .unresolved "empty before choice" => true
+  | _ => false
+#guard ok (lastTop (some true)).run fun s =>
+  s.control == .won .first && (s.board .second).zones .deck == [] &&
+  ((s.board .second).zones .hand).length == 30
+#guard
+  let r := lastTop (some false)
+  ok r.run fun s =>
+    s.control == .choose .second (.hand .top) && (s.board .second).zones .deck == [] &&
+    ok (step r.config s (.play .second (.answer (.card (id2 7))))) fun t =>
+      t.control == .phase .main && (t.board .second).zones .deck == [id2 7] &&
+      ((t.board .second).zones .hand).length == 29 &&
+      ((t.board .second).zones .hand).head? == some (id2 36)
+#guard
+  let r := lastDraw "ST02-001" Cards.st02001 [id2 2] (some false)
+  ok r.run fun s =>
+    s.control == .choose .second (.hand .exile) && (s.board .second).chakra.available == 4 &&
+    ok (step r.config s (.play .second (.answer (.card (id2 36))))) fun t =>
+      t.control == .won .first && (t.board .second).zones .deck == [] &&
+      (t.board .second).zones .exile == [id2 36]
+
 end NarutoCard.Fixture
