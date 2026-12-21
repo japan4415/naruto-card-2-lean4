@@ -39,8 +39,10 @@ def Attack.aligned (a : Attack) (t : Turn) : Bool :=
 
 /-- The tag fixes the phase, pending work and input kind. Only the active
     player makes a main/entry choice. Priority is independent during cut-ins. -/
-def Control.aligned (t : Turn) : Control → Bool
-  | .choose _ (.inspect q) => q.attack.all (fun a => a.aligned t) &&
+def Control.aligned (t : Turn) (b : Board) : Control → Bool
+  | .choose p (.hand _) => p == t.actor && !((b p).zones .hand).isEmpty
+  | .choose p (.inspect q) => !((b p).zones .deck).isEmpty &&
+      q.attack.all (fun a => a.aligned t) &&
       decide (q.pending.map Activation.serial).Nodup
   | .choose p _ => p == t.actor
   | .declared a | .combat a => a.aligned t
@@ -52,6 +54,14 @@ def Control.aligned (t : Turn) : Control → Bool
   | .phase _ | .won _ => true
 
 def WellFormed (cfg : Config) (s : GameState) :=
-  Board.OK cfg s.board ∧ s.control.aligned s.turn = true
+  Board.OK cfg s.board ∧ s.control.aligned s.turn s.board = true
+
+theorem WellFormed.choice_nonempty {cfg : Config} {s : GameState}
+    (wf : WellFormed cfg s) {p : Seat} {dest : Destination}
+    (h : s.control = .choose p (.hand dest)) : (s.board p).zones .hand ≠ [] := by
+  have valid := wf.2
+  rw [h] at valid
+  simp [Control.aligned] at valid
+  exact valid.2
 
 end NarutoCard
