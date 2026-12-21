@@ -10,6 +10,7 @@ structure Status where
   incarnation : Nat := 0
   wounds : Nat := 0
   bonus : Nat := 0
+  doubled : Bool := false
   blockedTurn : Option Nat := none
   muted : Bool := false
   used : List EffectId := []

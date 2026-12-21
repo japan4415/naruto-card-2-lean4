@@ -6,6 +6,7 @@ namespace NarutoCard.Cards
 def supportCard (s : Support) : CardDef :=
   { revision := "demo-2026-12", kind := .character, support := some s }
 
+def n002 := supportCard ⟨.quick, 1, .character true, [.deploy, .doublePower]⟩
 def wipe := supportCard ⟨.ownMain, 2, .none, [.koAll]⟩
 def n010 := supportCard ⟨.defending, 1, .character false, [.koOne]⟩
 def n020 := supportCard ⟨.defending, 1, .character true, [.bounce]⟩

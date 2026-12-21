@@ -12,7 +12,7 @@ theorem refresh_chakra (e : Edit cfg b) (p : Seat) :
 
 def clearTurn (e : Edit cfg b) (p : Seat) : Edit cfg b :=
   e.info p fun i => { i with status := fun c =>
-    { i.status c with wounds := 0, bonus := 0, used := [] } }
+    { i.status c with wounds := 0, bonus := 0, doubled := false, used := [] } }
 
 def finishTurn (e : Edit cfg b) := (e.clearTurn .first).clearTurn .second
 

@@ -16,11 +16,17 @@ theorem boost_expires (e : Edit cfg b) (c : CardId) (n : Nat) :
   cases c with | mk p k => cases p <;> rfl
 
 theorem boost_stats (e : Edit cfg b) (c : CardId) (n : Nat) (a : Offense)
-    (h : (cfg.card c).bind CardDef.offense = some a) :
+    (h : (cfg.card c).bind CardDef.offense = some a) (one : (e.read c).doubled = false) :
     ((e.addPower c n).offense c).eval =
       .ok ⟨a.dmg, a.power + (e.read c).bonus + n⟩ := by
   simp [offense, h, Plan.printed, Bind.bind, Plan.bind, Pure.pure, Plan.eval,
-    (e.boost_only c n).1, Offense.boost, Nat.add_assoc]
+    (e.boost_only c n).1, one, Offense.boost, Nat.add_assoc]
+
+theorem double_stats (e : Edit cfg b) (c : CardId) (a : Offense)
+    (h : (cfg.card c).bind CardDef.offense = some a)
+    (d : (e.read c).doubled = true) (z : (e.read c).bonus = 0) :
+    (e.offense c).eval = .ok ⟨a.dmg, a.power * 2⟩ := by
+  simp [offense, h, d, z, Plan.printed, Bind.bind, Plan.bind, Pure.pure, Plan.eval]
 
 def activate (e : Edit cfg b) (t : Turn) (id : EffectId) (cost : List CardId) :
     Plan (Edit cfg b × MainEffect) := do
