@@ -28,4 +28,10 @@ private def gap : Config := { demo with
   | .unsupported "missing catalog entry" => true
   | _ => false
 
+private def wrongLeader : Config := { demo with
+  roster := fun p => { demo.roster p with leader := ⟨p, 7⟩ } }
+#guard match init wrongLeader setup with
+  | .illegal "leader slot" => true
+  | _ => false
+
 end NarutoCard.Fixture

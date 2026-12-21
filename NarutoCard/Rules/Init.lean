@@ -31,6 +31,8 @@ def init (cfg : Config) (i : Setup) : Outcome GameState :=
   | none => .unresolved "opening procedure"
   | some r =>
     if !(cfg.listed .first && cfg.listed .second) then .unsupported "missing catalog entry"
+    else if !(cfg.isKind (cfg.roster .first).leader .leader &&
+               cfg.isKind (cfg.roster .second).leader .leader) then .illegal "leader slot"
     else if (cfg.printedLife .first).isNone || (cfg.printedLife .second).isNone then
       .unsupported "leader LIFE"
     else if StartOK cfg i r .first ∧ StartOK cfg i r .second then
@@ -49,6 +51,8 @@ theorem init_spec : init cfg i = .ok s ↔ Init cfg i s := by
       · simp
       split
       · simp
+      split
+      · simp
       · split
         · next valid =>
           intro h
@@ -60,7 +64,8 @@ theorem init_spec : init cfg i = .ok s ↔ Init cfg i s := by
     have known (p : Seat) : (cfg.printedLife p).isNone = false := by
       have pos := (ok p).2.2
       cases h : cfg.printedLife p <;> simp_all
-    simp only [init, hr, (ok .first).1.listed, (ok .second).1.listed, Bool.and_self,
+    simp only [init, hr, (ok .first).1.listed, (ok .second).1.listed,
+      (ok .first).1.2.2.1, (ok .second).1.2.2.1, Bool.and_self,
       Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     simp only [known, Bool.or_self, Bool.false_eq_true, ↓reduceIte, ok, and_self,
       Outcome.ok.injEq]
