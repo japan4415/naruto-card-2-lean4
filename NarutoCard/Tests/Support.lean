@@ -20,6 +20,8 @@ def reply : Reply := { card := id2 7, cost := [id2 2] }
     (pair.1.board .second).chakra.available == 4 &&
     refused (pair.1.respond third { pair.2 with priority := .second } { reply with cost := [id2 3] })
 
+#guard refused (edit.move .first .hand .support (id1 7))
+
 private def many : Config := { demo with catalog := fun _ => some { n008 with revision := "test" } }
 
 #guard succeeds ((Edit.begin many board).draw .first 1) fun e =>

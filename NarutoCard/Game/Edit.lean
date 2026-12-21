@@ -57,7 +57,7 @@ def move (e : Edit cfg b) (p : Seat) (src dst : Zone) (c : CardId) :
   let z := s.zones.transfer src dst c
   have moved : s.zones.move src dst c = some z := by
     rw [Zones.move, ite_eq_left valid.down]
-  let bounded ← Plan.need (cfg.edition = .demo → (z .support).length ≤ 5) "support full"
+  let bounded ← Plan.need (cfg.SupportRow (z .support)) "support capacity or type"
   return ⟨e.board.set p { s with zones := z }, fun h =>
     (e.keep h).set ((e.keep h p).zones (Zones.move_perm moved) bounded.down)⟩
 

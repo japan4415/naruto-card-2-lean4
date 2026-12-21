@@ -32,21 +32,25 @@ private def own (n : CardNo) (a : Action) (slot := 7) : Scenario :=
   ⟨n, install demo (id1 slot) n (sample n), { mainState with board := units.board },
     .play .first a⟩
 
+private def putSupport (b : Board) (c : CardId) : Board :=
+  let s := b c.owner
+  b.set c.owner { s with zones := s.zones.transfer .hand .support c }
+
 private def defendWith (n : CardNo) (cost targets : List CardId) : Scenario :=
-  let e := (put units (id2 7) .support).rest (id1 8)
+  let e := units.rest (id1 8)
   let w := { window with attack := some { attack with source := ⟨id1 8, 0⟩ } }
-  ⟨n, install demo (id2 7) n (sample n), ⟨e.board, third, .window w⟩,
+  ⟨n, install demo (id2 7) n (sample n), ⟨putSupport e.board (id2 7), third, .window w⟩,
     .play .second (.support ⟨id2 7, cost, targets, none⟩)⟩
 
 private def counterWith (n : CardNo) : Scenario :=
   let cfg := install (install demo (id2 7) "N-008" Cards.n008) (id1 7) n (sample n)
   let a : Activation := ⟨0, reply, [], [.deploy, .stop], false⟩
   let w := { window with priority := Seat.first, pending := [a] }
-  let active := (put edit (id2 7) .support).rest (id1 0)
+  let active := edit.rest (id1 0)
   let e := match (active.pay .second 1 [id2 2]).eval with
     | .ok f => f
     | _ => active
-  ⟨n, cfg, ⟨e.board, third, .window w⟩,
+  ⟨n, cfg, ⟨putSupport e.board (id2 7), third, .window w⟩,
     .play .first (.support ⟨id1 7, [id1 2], [], some 0⟩)⟩
 
 def examples : List Scenario := [
@@ -78,7 +82,7 @@ def examples : List Scenario := [
   own "SP-001" (.summon (id1 7)) 1]
 
 local instance (cfg : Config) (s : PlayerState) (p : Seat) : Decidable (s.OK cfg p) := by
-  unfold PlayerState.OK Chakra.Valid Edition.limit
+  unfold PlayerState.OK Chakra.Valid
   infer_instance
 
 private def verify (x : Scenario) :=
