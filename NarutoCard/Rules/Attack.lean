@@ -18,6 +18,7 @@ def haste (e : Edit cfg b) (c : CardId) : Plan Bool := do
   let d ← Plan.printed (cfg.card c) "attacker"
   match d.hasteAt with
   | none => return false
+  | some 0 => return true
   | some n => return n ≤ (← e.offense c).power
 
 def declare (e : Edit cfg b) (t : Turn) (src dst : CardId) :

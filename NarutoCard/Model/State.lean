@@ -11,6 +11,8 @@ inductive Outcome (α : Type) where
 
 inductive Request where
   | hand (destination : Destination)
+  | twin (source : CardId)
+  | block (turnNumber : Nat)
   deriving DecidableEq, Repr
 
 inductive Control where
