@@ -42,7 +42,10 @@ private def counterWith (n : CardNo) : Scenario :=
   let cfg := install (install demo (id2 7) "N-008" Cards.n008) (id1 7) n (sample n)
   let a : Activation := ⟨0, reply, [], [.deploy, .stop], false⟩
   let w := { window with priority := Seat.first, pending := [a] }
-  let e := (put edit (id2 7) .support).rest (id1 0)
+  let active := (put edit (id2 7) .support).rest (id1 0)
+  let e := match (active.pay .second 1 [id2 2]).eval with
+    | .ok f => f
+    | _ => active
   ⟨n, cfg, ⟨e.board, third, .window w⟩,
     .play .first (.support ⟨id1 7, [id1 2], [], some 0⟩)⟩
 
@@ -70,8 +73,25 @@ def examples : List Scenario := [
   own "N-022" (.singleEX (id1 7) (id1 8)),
   own "ST01-001" (.main 0 [id1 2] (some (id1 8))) 0,
   own "ST02-001" (.main 0 [id1 2] none) 0,
-  { (own "ST03-001" (.main 0 [id1 2] none) 0) with state := mainState },
+  { (own "ST03-001" (.main 0 [id1 2] none) 0) with
+    state := { mainState with board := (edit.rest (id1 1)).board } },
   own "SP-001" (.summon (id1 7)) 1]
+
+local instance (cfg : Config) (s : PlayerState) (p : Seat) : Decidable (s.OK cfg p) := by
+  unfold PlayerState.OK Chakra.Valid Edition.limit
+  infer_instance
+
+private def verify (x : Scenario) :=
+  decide ((x.state.board .first).OK x.cfg .first) &&
+    decide ((x.state.board .second).OK x.cfg .second) &&
+    x.state.control.aligned x.state.turn
+
+theorem verify_spec (x : Scenario) : verify x = true ↔ WellFormed x.cfg x.state := by
+  simp only [verify, Bool.and_eq_true, decide_eq_true_eq, WellFormed, Board.OK]
+  exact ⟨fun ⟨⟨a, b⟩, tag⟩ => ⟨fun | .first => a | .second => b, tag⟩,
+    fun ⟨both, tag⟩ => ⟨⟨both .first, both .second⟩, tag⟩⟩
+
+#guard examples.all verify
 
 theorem examples_match : examples.map Scenario.number = Cards.observed.map Cards.Entry.number :=
   rfl
