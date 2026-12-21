@@ -28,6 +28,7 @@ import NarutoCard.Tests.Reveal
 import NarutoCard.Tests.SingleEX
 import NarutoCard.Tests.Inspect
 import NarutoCard.Tests.Witness
+import NarutoCard.Tests.Integrated
 import NarutoCard
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
