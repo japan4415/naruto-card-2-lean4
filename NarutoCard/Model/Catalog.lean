@@ -17,6 +17,10 @@ inductive Kind where
 
 def Kind.mobile (k : Kind) : Bool := k == .character || k == .ex
 
+inductive AttackEffect where
+  | boostSelf (amount : Nat)
+  deriving DecidableEq, Repr
+
 inductive Frequency where
   | once | unmarked | repeatable
   deriving DecidableEq, Repr
@@ -87,6 +91,7 @@ structure CardDef where
   recovery : Bool := false
   hasteAt : Option Nat := none
   main : Option Ability := none
+  onAttack : Option AttackEffect := none
   ex : Option EXCondition := none
   singleEX : Option (Nat × SingleEntry) := none
   printedName : Option String := none
