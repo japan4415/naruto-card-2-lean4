@@ -17,7 +17,7 @@ def config (e : Edition) : Config where
   edition := e
   catalogVersion := "test"
   catalog n := some (match n with
-    | "L" => { revision := "test", kind := .leader, colors := ["a"],
+    | "L" => { revision := "test", kind := .leader, recovery := true, colors := ["a"],
                life := some (if e == .demo then 15 else 20), offense := some ⟨1, 3⟩ }
     | "S" => { revision := "test", kind := .summon }
     | "C" => { revision := "test", kind := .chakra }
