@@ -1,4 +1,5 @@
 import NarutoCard.Game.Plan
+import NarutoCard.Core.Piles
 
 namespace NarutoCard
 
@@ -68,6 +69,13 @@ def shuffle (e : Edit cfg b) (p : Seat) (xs : List CardId) : Plan (Edit cfg b) :
     rw [Zones.shuffle, ite_eq_left valid.down]
   return ⟨e.board.set p { s with zones := z }, fun h =>
     (e.keep h).set ((e.keep h p).zones (Zones.shuffle_perm perm) (e.keep h p).2.2.2.2)⟩
+
+theorem draw_top {z w : Zones} {x : CardId} {xs : List CardId}
+    (top : z .deck = x :: xs) (move : z.move .deck .hand x = some w) :
+    Draw ⟨z .deck, z .hand⟩ () ⟨w .deck, w .hand⟩ := by
+  obtain ⟨_, _, deck, hand, _⟩ := Zones.move_spec.mp move
+  rw [deck, hand, top, List.erase_cons_head]
+  constructor
 
 def draw (e : Edit cfg b) (p : Seat) : Nat → Plan (Edit cfg b)
   | 0 => .give e
