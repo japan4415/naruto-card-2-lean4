@@ -51,6 +51,25 @@ inductive IdentityRule where
   | number | name
   deriving DecidableEq, Repr
 
+inductive Timing where
+  | ownMain | defending | quick | response
+  deriving DecidableEq, Repr
+
+inductive Op where
+  | deploy | stop | heal (n : Nat) | lose (n : Nat) | koRested | negate
+  deriving DecidableEq, Repr
+
+inductive Targets where
+  | none | rested (maxCount : Nat) | opponentSupport
+  deriving DecidableEq, Repr
+
+structure Support where
+  timing : Timing
+  cost : Nat
+  targets : Targets
+  ops : List Op
+  deriving DecidableEq, Repr
+
 /-- Missing printed values must be resolved before a rule can read them. -/
 structure CardDef where
   revision : String
@@ -64,6 +83,7 @@ structure CardDef where
   main : Option Ability := none
   ex : Option EXCondition := none
   printedName : Option String := none
+  support : Option Support := none
   deriving DecidableEq, Repr
 
 structure Roster where
@@ -91,6 +111,10 @@ structure Rulings where
   loseDuringEffect : Option Bool := none
   sameCard : Option IdentityRule := none
   shuffleSearch : Option Bool := none
+  defenderFirst : Option Bool := none
+  newestFirst : Option Bool := none
+  refundNegated : Option Bool := none
+  spentDestination : Option Zone := none
   deriving DecidableEq, Repr
 
 /-- The catalog selects a single revision per number, shared across seats. -/
