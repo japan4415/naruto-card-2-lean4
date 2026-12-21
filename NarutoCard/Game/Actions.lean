@@ -50,6 +50,8 @@ def play (e : Edit cfg b) (t : Turn) (ctrl : Control) (p : Seat) (a : Action) :
   let _ ← Plan.need (ctrl.player t = some p) "wrong player or automatic step"
   match ctrl, a with
   | .phase .main, act => e.mainAction t act
+  | .choose who (.inspect q), .answer ans =>
+    return (← e.answer t who (.inspect q) ans, q.next)
   | .choose who req, .answer ans => return (← e.answer t who req ans, .phase .main)
   | .window w, .pass => return (e, ← w.pass cfg.rulings)
   | .window w, .support reply =>
@@ -78,6 +80,11 @@ def automatic (e : Edit cfg b) (t : Turn) (ctrl : Control) : Plan (Edit cfg b ×
   | .declared a => return (e, ← e.openWindow t a)
   | .resolving a q =>
     let (f, rest) ← e.resolveSupport t a q
+    let c := a.reply.card
+    if !a.negated && ((cfg.card c).any CardDef.inspectAfterSupport) then
+      if ((f.board c.owner).zones .deck).isEmpty then
+        return ← .question "empty deck on inspection"
+      return (f, .choose c.owner (.inspect rest))
     return (f, rest.next)
   | .combat a => return (← e.resolve a, .phase .main)
   | _ => Plan.deny "player input required"

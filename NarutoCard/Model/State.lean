@@ -16,6 +16,7 @@ inductive Request where
   | named (name : String)
   | block (turnNumber : Nat)
   | conditionalBlock (trait : String)
+  | inspect (resume : Queue)
   deriving DecidableEq, Repr
 
 inductive Control where
@@ -39,6 +40,8 @@ def Attack.aligned (a : Attack) (t : Turn) : Bool :=
 /-- The tag fixes the phase, pending work and input kind. Only the active
     player makes a main/entry choice. Priority is independent during cut-ins. -/
 def Control.aligned (t : Turn) : Control → Bool
+  | .choose _ (.inspect q) => q.attack.all (fun a => a.aligned t) &&
+      decide (q.pending.map Activation.serial).Nodup
   | .choose p _ => p == t.actor
   | .declared a | .combat a => a.aligned t
   | .window w => w.attack.all (fun a => a.aligned t) &&

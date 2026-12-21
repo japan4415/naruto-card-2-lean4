@@ -93,6 +93,7 @@ structure CardDef where
   traits : List String := []
   lockIfRevealed : Option String := none
   support : Option Support := none
+  inspectAfterSupport : Bool := false
   deriving DecidableEq, Repr
 
 structure Roster where
