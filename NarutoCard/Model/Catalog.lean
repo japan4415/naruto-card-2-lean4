@@ -1,0 +1,71 @@
+import NarutoCard.Model.Zones
+import NarutoCard.Rules.Damage
+
+namespace NarutoCard
+
+abbrev CardNo := String
+abbrev EffectId := Nat
+
+structure CardKey where
+  number : CardNo
+  revision : String
+  deriving DecidableEq, Repr
+
+inductive Kind where
+  | leader | character | ex | summon | chakra
+  deriving DecidableEq, Repr
+
+def Kind.mobile (k : Kind) : Bool := k == .character || k == .ex
+
+/-- Missing printed values must be resolved before a rule can read them. -/
+structure CardDef where
+  revision : String
+  kind : Kind
+  colors : List String := []
+  life : Option Nat := none
+  offense : Option Offense := none
+  hp : Option Nat := none
+  deriving DecidableEq, Repr
+
+structure Roster where
+  leader : CardId
+  summon : CardId
+  chakra : List CardId
+  deck : List CardId
+  deriving DecidableEq, Repr
+
+def Roster.all (r : Roster) := r.leader :: r.summon :: (r.chakra ++ r.deck)
+
+inductive Edition where
+  | demo | retail
+  deriving DecidableEq, Repr
+
+def Edition.deckSize : Edition → Nat
+  | .demo => 30
+  | .retail => 50
+
+/-- The catalog selects a single revision per number, shared across seats. -/
+structure Config where
+  edition : Edition
+  catalogVersion : String
+  catalog : CardNo → Option CardDef
+  key : CardId → CardKey
+  roster : Seat → Roster
+
+def Config.card (cfg : Config) (id : CardId) : Option CardDef := do
+  let key := cfg.key id
+  let d ← cfg.catalog key.number
+  if d.revision = key.revision then some d else none
+
+theorem Config.same_revision {cfg : Config} {a b : CardId} {x y : CardDef}
+    (ha : cfg.card a = some x) (hb : cfg.card b = some y)
+    (h : (cfg.key a).number = (cfg.key b).number) :
+    x = y ∧ (cfg.key a).revision = (cfg.key b).revision := by
+  cases hc : cfg.catalog (cfg.key b).number with
+  | none => simp [card, h, hc] at ha
+  | some d =>
+    simp [card, h, hc] at ha
+    simp [card, hc] at hb
+    exact ⟨ha.2.symm.trans hb.2, ha.1.symm.trans hb.1⟩
+
+end NarutoCard
