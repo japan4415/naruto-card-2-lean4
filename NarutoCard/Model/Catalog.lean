@@ -73,6 +73,7 @@ def Edition.deckSize : Edition → Nat
 structure Rulings where
   firstHaste : Option Bool := none
   repeatUnmarked : Option Bool := none
+  loseDuringEffect : Option Bool := none
   deriving DecidableEq, Repr
 
 /-- The catalog selects a single revision per number, shared across seats. -/

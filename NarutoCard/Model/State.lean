@@ -9,8 +9,13 @@ inductive Outcome (α : Type) where
   | unsupported (feature : String)
   deriving Repr, DecidableEq
 
+inductive Request where
+  | hand (destination : Destination)
+  deriving DecidableEq, Repr
+
 inductive Control where
   | phase (phase : Phase)
+  | choose (player : Seat) (request : Request)
   | won (winner : Seat)
   deriving DecidableEq, Repr
 
