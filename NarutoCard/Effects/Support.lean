@@ -4,9 +4,16 @@ import NarutoCard.Rules.Attack
 namespace NarutoCard.Edit
 variable {cfg : Config} {b : Board}
 
+/-- A catalog entry specifies which supports exist in the modeled revision.
+    Unknown numbers and revision mismatches provide no such evidence. -/
+def requireSupport (d : Option CardDef) : Plan Support :=
+  match d.bind CardDef.support with
+  | some s => .give s
+  | none => if d.isSome then Plan.deny "no support ability" else .missing "card definition"
+
 def setSupport (e : Edit cfg b) (p : Seat) (c : CardId) : Plan (Edit cfg b) := do
   let _ ← Plan.need (c ∈ (e.board p).zones .hand) "not in hand"
-  let _ ← Plan.printed ((cfg.card c).bind CardDef.support) "support text"
+  let _ ← requireSupport (cfg.card c)
   if cfg.edition != .demo then return ← .question "support capacity"
   e.move p .hand .support c
 
@@ -91,7 +98,7 @@ def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
   let _ ← Plan.need (c.owner = p ∧ w.pending.all (fun x => x.reply.card != c) = true)
     "unavailable support"
   let _ ← Plan.need (c ∈ e.sources t p) "support source"
-  let s ← Plan.printed ((cfg.card c).bind CardDef.support) "support text"
+  let s ← requireSupport (cfg.card c)
   let _ ← Plan.need (e.offer t w s = true) "support timing or cost"
   e.checkTargets w a s.targets
   let f ← if c ∈ (e.board p).zones .support then pure e else do
@@ -105,7 +112,7 @@ def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
 theorem respond_candidate {e : Edit cfg b} {t : Turn} {w : Window} {a : Reply}
     {u : Edit cfg b × Window} (h : (e.respond t w a).eval = .ok u) :
     e.candidate t w = true := by
-  simp only [respond, Plan.need, Plan.printed, Bind.bind, Plan.bind, Plan.eval] at h
+  simp only [respond, Plan.need, requireSupport, Bind.bind, Plan.bind, Plan.eval] at h
   split at h <;> try contradiction
   split at h <;> try contradiction
   next src =>
@@ -120,6 +127,6 @@ theorem respond_candidate {e : Edit cfg b} {t : Turn} {w : Window} {a : Reply}
         refine ⟨eligible, checkTargets_exists (w := w) (a := a) ?_⟩
         rw [Plan.eval_bind] at h
         split at h <;> first | contradiction | assumption
-    · contradiction
+    · split at h <;> simp [Plan.deny, Plan.bind, Plan.eval] at h
 
 end NarutoCard.Edit
