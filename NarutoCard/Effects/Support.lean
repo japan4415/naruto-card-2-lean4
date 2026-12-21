@@ -19,9 +19,13 @@ def checkTargets (e : Edit cfg b) (w : Window) (a : Reply) : Targets → Plan Un
   | .rested maxCount => do
     let _ ← Plan.need (a.against = none ∧ a.targets.Nodup ∧ a.targets.length ≤ maxCount ∧
       ∀ c ∈ a.targets, e.rested c = true) "rested character targets"
+  | .character allowEX => do
+    let [c] := a.targets | Plan.deny "one character required"
+    let _ ← Plan.need (a.against = none ∧ c ∈ (e.board c.owner).zones .field ∧
+      (allowEX = true ∨ cfg.isKind c .character = true)) "character type"
   | .opponentSupport => do
     let some serial := a.against | Plan.deny "activation required"
-    let _ ← Plan.need (a.targets = [] ∧ w.pending.any (fun x =>
+    let _ ← Plan.need (a.targets = [] ∧ w.pending.head?.any (fun x =>
       x.serial == serial && x.reply.card.owner != w.priority && !x.negated) = true)
       "opposing activation"
 

@@ -31,6 +31,17 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     return (e, { q with attack := some { attack with stopped := true } })
   | .heal n => return (e.info p (fun i => { i with life := i.life + n }), q)
   | .lose n => return (e.info p (fun i => { i with life := i.life - n }), q)
+  | .koAll =>
+    let ids := (e.board .first).zones .field ++ (e.board .second).zones .field
+    let f ← ids.foldlM (fun f id => f.move id.owner .field .trash id) e
+    return (f, q)
+  | .koOne | .bounce =>
+    let [target] := a.refs | .missing "character reference"
+    let id := target.id
+    if e.ref id != target || !((e.board id.owner).zones .field).contains id then
+      return ← .question "selected character departed"
+    let dst := if op == .bounce then Zone.hand else .trash
+    return (← e.move id.owner .field dst id, q)
   | .koRested =>
     let f ← a.refs.foldlM (fun f target => do
       if f.ref target.id != target || !f.rested target.id then
