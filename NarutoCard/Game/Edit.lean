@@ -1,5 +1,5 @@
 import NarutoCard.Game.Plan
-import NarutoCard.Core.Piles
+import NarutoCard.Core.Draws
 
 namespace NarutoCard
 
@@ -77,14 +77,34 @@ theorem draw_top {z w : Zones} {x : CardId} {xs : List CardId}
   rw [deck, hand, top, List.erase_cons_head]
   constructor
 
-def draw (e : Edit cfg b) (p : Seat) : Nat → Plan (Edit cfg b)
-  | 0 => .give e
-  | n + 1 => do
-    match (e.board p).zones .deck with
-    | [] => .question "deck exhaustion during draw"
-    | c :: _ =>
-      let t ← e.move p .deck .hand c
-      t.draw p n
+def dealMore (z : Zones) (n : Nat) : Zones
+  | .deck => (z .deck).drop n
+  | .hand => ((z .deck).take n).reverse ++ z .hand
+  | k => z k
+
+theorem dealMore_run (z : Zones) (n : Nat) (h : n ≤ (z .deck).length) :
+    Run Draw ⟨z .deck, z .hand⟩ (List.replicate n ())
+      ⟨dealMore z n .deck, dealMore z n .hand⟩ := by
+  obtain ⟨⟨xs, ys⟩, run⟩ := (draws_possible_iff ⟨z .deck, z .hand⟩
+    (List.replicate n ())).mpr (by simpa using h)
+  obtain ⟨d, a⟩ := draws_state run
+  simp only [List.length_replicate] at d a
+  subst xs; subst ys
+  exact run
+
+theorem dealMore_perm (z : Zones) (n : Nat) (h : n ≤ (z .deck).length) :
+    (dealMore z n).ids.Perm z.ids := by
+  have perm := draws_perm (dealMore_run z n h)
+  simpa only [Zones.ids, Zones.order, List.flatMap_cons, List.flatMap_nil,
+    List.append_assoc, List.append_nil, dealMore] using
+    perm.append_right (z .field ++ z .support ++ z .trash ++ z .exile)
+
+def draw (e : Edit cfg b) (p : Seat) (n : Nat) : Plan (Edit cfg b) :=
+  let s := e.board p
+  if h : n ≤ (s.zones .deck).length then
+    .give ⟨e.board.set p { s with zones := dealMore s.zones n }, fun hs =>
+      (e.keep hs).set ((e.keep hs p).zones (dealMore_perm _ _ h) (e.keep hs p).2.2.2.2)⟩
+  else .question "deck exhaustion during draw"
 
 end Edit
 end NarutoCard
