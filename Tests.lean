@@ -7,3 +7,4 @@ import NarutoCard.Tests.Deck
 import NarutoCard.Tests.Turn
 import NarutoCard.Tests.Deal
 import NarutoCard.Tests.Init
+import NarutoCard.Tests.Plan
