@@ -62,7 +62,8 @@ def resolveSupport (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
   let p := c.owner
   let (f, q) ← if a.negated then do
     let refund ← Plan.known cfg.rulings.refundNegated "refund negated payment"
-    return (if refund then e.refund p a.reply.cost else e, tail)
+    -- Continue to the configured destination even when the effect is negated.
+    pure (if refund then e.refund p a.reply.cost else e, tail)
   else a.ops.foldlM (runOp t a) (e, tail)
   if c ∈ (f.board p).zones .support then
     let dst ← Plan.known cfg.rulings.spentDestination "spent support destination"
