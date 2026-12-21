@@ -1,0 +1,97 @@
+import NarutoCard.Rules.Victory
+import NarutoCard.Effects.EX
+
+namespace NarutoCard
+
+inductive Action where
+  | summon (c : CardId)
+  | recharge
+  | main (ability : EffectId) (cost : List CardId) (target : Option CardId)
+  | ex (c a b : CardId)
+  | set (c : CardId)
+  | support (reply : Reply)
+  | attack (src dst : CardId)
+  | endMain
+  | answer (selection : Answer)
+  | pass
+  deriving DecidableEq, Repr
+
+inductive Input where
+  | auto
+  | play (player : Seat) (action : Action)
+  deriving DecidableEq, Repr
+
+namespace Edit
+variable {cfg : Config} {b : Board}
+
+def mainAction (e : Edit cfg b) (t : Turn) (action : Action) : Plan (Edit cfg b × Control) := do
+  let p := t.actor
+  match action with
+  | .summon c => return (← e.summon t c, .phase .main)
+  | .recharge => return (← e.recharge t, .phase .main)
+  | .main id pay target => e.useMain t id pay target
+  | .ex c a b' => e.playEX t c a b'
+  | .set c => return (← e.setSupport p c, .phase .main)
+  | .support a =>
+    let (f, w) ← e.respond t { attack := none, priority := p } a
+    return (f, .window w)
+  | .attack src dst =>
+    let (f, a) ← e.declare t src dst
+    return (f, .declared a)
+  | .endMain => return (e, .phase .endTurn)
+  | _ => Plan.deny "not a main action"
+
+def play (e : Edit cfg b) (t : Turn) (ctrl : Control) (p : Seat) (a : Action) :
+    Plan (Edit cfg b × Control) := do
+  let _ ← Plan.need (ctrl.player t = some p) "wrong player or automatic step"
+  match ctrl, a with
+  | .phase .main, act => e.mainAction t act
+  | .choose who req, .answer ans => return (← e.answer t who req ans, .phase .main)
+  | .window w, .pass => return (e, ← w.pass cfg.rulings)
+  | .window w, .support reply =>
+    let (f, next) ← e.respond t w reply
+    return (f, .window next)
+  | _, _ => Plan.deny "wrong action for pending input"
+
+/-- No response order is needed if no support is available in the
+    represented card pool. No attack triggers are printed in our examples. -/
+def openWindow (e : Edit cfg b) (t : Turn) (a : Attack) : Plan Control := do
+  let p := t.actor
+  if ((e.board p).zones .support).isEmpty &&
+      ((e.board p.other).zones .support).isEmpty &&
+      ((e.board p).zones .hand).all (fun c => ((cfg.card c).bind CardDef.support).isNone) then
+    return .combat a
+  let defender ← Plan.known cfg.rulings.defenderFirst "first response"
+  return .window { attack := some a, priority := if defender then p.other else p }
+
+def automatic (e : Edit cfg b) (t : Turn) (ctrl : Control) : Plan (Edit cfg b × Control) := do
+  match ctrl with
+  | .phase .refresh => return (e.refresh t.actor, .phase .draw)
+  | .phase .draw =>
+    let r ← Plan.known cfg.edition.schedule "draw schedule"
+    return (← e.draw t.actor (r.drawCount t), .phase .main)
+  | .phase .endTurn => return (e.finishTurn, .phase .refresh)
+  | .declared a => return (e, ← e.openWindow t a)
+  | .resolving a q =>
+    let (f, rest) ← e.resolveSupport t a q
+    return (f, rest.next)
+  | .combat a => return (← e.resolve a, .phase .main)
+  | _ => Plan.deny "player input required"
+
+end Edit
+
+/-- The only change of turn occurs on leaving the end phase. -/
+def GameState.afterTurn (s : GameState) :=
+  match s.control with
+  | .phase p => (p.advance s.turn).1
+  | _ => s.turn
+
+def GameState.actions (cfg : Config) (s : GameState) (i : Input) :
+    Plan (Edit cfg s.board × Control) :=
+  let e := Edit.begin cfg s.board
+  match s.control, i with
+  | .won _, _ => Plan.deny "game over"
+  | _, .auto => e.automatic s.turn s.control
+  | _, .play p a => e.play s.turn s.control p a
+
+end NarutoCard

@@ -70,7 +70,8 @@ theorem init_exists {r : Schedule} (hr : cfg.edition.schedule = some r)
     init_spec.mpr ⟨r, hr, h, rfl, rfl, fun _ => rfl⟩⟩
 
 theorem init_wf (h : init cfg i = .ok s) : WellFormed cfg s := by
-  obtain ⟨_, _, ok, _, _, side⟩ := init_spec.mp h
+  obtain ⟨_, _, ok, _, tag, side⟩ := init_spec.mp h
+  refine ⟨?_, by rw [tag]; rfl⟩
   intro p
   rw [side]
   exact (ok p).2.1.player_ok (ok p).1 _

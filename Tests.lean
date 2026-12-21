@@ -17,3 +17,4 @@ import NarutoCard.Tests.EX
 import NarutoCard.Tests.Support
 import NarutoCard.Tests.Resolve
 import NarutoCard.Tests.Victory
+import NarutoCard.Tests.Actions
