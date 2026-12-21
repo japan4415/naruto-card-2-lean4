@@ -42,7 +42,13 @@ private def attackerHand (d : CardDef) :=
 #guard ((attackerHand Cards.wipe).openWindow third attack).eval == .ok (.combat attack)
 #guard ((attackerHand Cards.n008).openWindow third attack).eval == .ok (.combat attack)
 #guard ((attackerHand Cards.n016).openWindow third attack).eval == .ok (.combat attack)
-#guard ((attackerHand Cards.n002).openWindow third attack).eval == .unresolved "first response"
+#guard ((attackerHand Cards.n002).openWindow third attack).eval == .ok (.combat attack)
+#guard succeeds ((attackerHand Cards.n002).summon third (id1 8)) fun e =>
+  (e.openWindow third attack).eval == .unresolved "first response"
+#guard succeeds ((support "N-010" Cards.n010).setSupport .second (id2 7)) fun e =>
+  (e.openWindow third attack).eval == .ok (.combat attack) &&
+  succeeds (e.summon third (id1 7)) fun f =>
+    (f.openWindow third attack).eval == .unresolved "first response"
 #guard succeeds ((support "N-008" Cards.n008).setSupport .second (id2 7)) fun e =>
   succeeds (e.pay .second 5 [id2 2, id2 3, id2 4, id2 5, id2 6]) fun f =>
     (f.openWindow third attack).eval == .ok (.combat attack)
