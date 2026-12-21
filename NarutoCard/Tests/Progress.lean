@@ -27,6 +27,11 @@ example (dst : Destination) (s : GameState) (h : Reachable demo s)
     (s.board .first).zones .hand ≠ [] :=
   (reachable_wf h).choice_nonempty choice
 
+example {cfg : Config} {s : GameState} (h : Reachable cfg s) {p : Seat} {r : Request}
+    (choice : s.control = .choose p r) {reason : String} :
+    ¬ (s.actions cfg (fallback cfg s)).Rejects reason :=
+  (choice_premises (reachable_wf h) choice).no_reject
+
 private def emptyAt (k : Zone) : Board :=
   board.set .first { board .first with zones := (board .first).zones.put k [] }
 

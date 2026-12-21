@@ -14,6 +14,58 @@ def fallback (cfg : Config) (s : GameState) : Input :=
     .play p (.answer (.card (((s.board p).zones .hand).headD (cfg.roster p).leader)))
   | _ => .auto
 
+private theorem leader_present {cfg : Config} {b : Board} (hb : Board.OK cfg b) (p : Seat) :
+    (Edit.begin cfg b).present (cfg.roster p).leader.owner (cfg.roster p).leader = true := by
+  have own := (hb p).1.2.1 (cfg.roster p).leader (by simp [Roster.all])
+  simp [Edit.present, own]
+
+theorem choice_premises {cfg : Config} {s : GameState} (wf : WellFormed cfg s)
+    {p : Seat} {r : Request} (h : s.control = .choose p r) :
+    (s.actions cfg (fallback cfg s)).Premises := by
+  unfold GameState.actions fallback
+  rw [h]
+  cases r <;> simp only [Edit.play, Control.player, Bind.bind, Plan.bind, Plan.need]
+  case hand dest =>
+    have mem : ((s.board p).zones .hand).headD (cfg.roster p).leader ∈
+        (s.board p).zones .hand := by
+      have ne := wf.choice_nonempty h
+      cases hlist : (s.board p).zones .hand with
+      | nil => exact False.elim (ne hlist)
+      | cons => simp
+    refine ⟨rfl, fun _ => ?_⟩
+    apply Plan.Premises.bind
+    · cases dest
+      · exact Edit.move_premises wf.1 (Edit.begin cfg s.board) p (dst := .deck)
+          (by decide) mem (by decide)
+      · exact Edit.move_premises wf.1 (Edit.begin cfg s.board) p (dst := .exile)
+          (by decide) mem (by decide)
+    · intro; trivial
+  case inspect =>
+    refine ⟨rfl, fun _ => ?_⟩
+    apply Plan.Premises.bind
+    · simp only [Edit.answer, Bool.false_eq_true, ↓reduceIte]
+      split <;> trivial
+    · intro; trivial
+  case block =>
+    refine ⟨rfl, fun _ => ?_⟩
+    apply Plan.Premises.bind
+    · exact ⟨leader_present wf.1 p.other, fun _ => trivial⟩
+    · intro; trivial
+  case conditionalBlock =>
+    refine ⟨rfl, fun _ => ?_⟩
+    apply Plan.Premises.bind
+    · refine ⟨leader_present wf.1 p.other, fun _ => ?_⟩
+      simp only [Bind.bind, Plan.bind]
+      apply Plan.Premises.bind
+      · unfold Edit.revealTop
+        split <;> trivial
+      · rintro ⟨f, top⟩
+        apply (Plan.printed_premises _ _).bind
+        intro d
+        split <;> trivial
+    · intro; trivial
+  all_goals exact ⟨rfl, fun _ => trivial⟩
+
 /-- Local preconditions of a forced effect, e.g. a choice still has a
     legal target. Ordinary phases and passing require no such hypothesis. -/
 def PendingReady (cfg : Config) (s : GameState) : Prop :=
