@@ -39,6 +39,13 @@ def exPaths := [twin, named, block, reveal]
   let e := Edit.begin pair.config s.board
   (e.offense (id1 7)).eval == .ok ⟨2, 16⟩ && (e.offense (id1 16)).eval == .ok ⟨2, 11⟩
 
+-- Dropping just the leader boost leaves one payment at power 8.
+#guard
+  let weak := { pair with inputs := pair.inputs.erase (boost (id1 16)) }
+  match ({ twin with prior := weak } : ExampleRun).result with
+  | .illegal "insufficient power" => true
+  | _ => false
+
 #guard ok twin.result fun s =>
   (s.board .first).zones .field == [id1 18, id1 9, id1 8] &&
   ((s.board .first).info.status (id1 18)).muted
