@@ -1,25 +1,7 @@
 import NarutoCard.Game.Replay
+import NarutoCard.Game.Premises
 
 namespace NarutoCard
-
-/-- Mandatory premises, independent of whether the required rulings or
-    printed data are known. In particular a question is not a prohibition. -/
-def Plan.Premises {α : Type} : Plan α → Prop
-  | .give _ | .question _ | .missing _ => True
-  | @Plan.check _ P _ _ k => P ∧ ∀ h : P, (k h).Premises
-
-theorem Plan.Premises.bind {α β : Type} {p : Plan α} (hp : p.Premises)
-    {f : α → Plan β} (hf : ∀ a, (f a).Premises) : (p.bind f).Premises := by
-  induction p with
-  | give x => exact hf x
-  | check P _ k ih => exact ⟨hp.1, fun h => ih h (hp.2 h)⟩
-  | _ => trivial
-
-theorem Plan.Premises.no_reject {α : Type} {p : Plan α} {r : String}
-    (h : p.Premises) (bad : p.Rejects r) : False := by
-  induction bad with
-  | here neg => exact neg h.1
-  | later hp _ ih => exact ih (h.2 hp)
 
 def fallback (cfg : Config) (s : GameState) : Input :=
   match s.control with
