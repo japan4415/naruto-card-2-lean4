@@ -12,6 +12,10 @@ structure ExampleRun where
 
 namespace ExampleRun
 
+/-- Replay the whole record for assertions about the resulting card effects. -/
+def result (x : ExampleRun) : Outcome GameState :=
+  { x.prior with inputs := x.prior.inputs ++ (x.action :: x.rest) }.run
+
 def inDeck (d : CardDef) : CardDef :=
   if d.revision == "starter-preview" then { d with colors := ["a"] } else d
 
