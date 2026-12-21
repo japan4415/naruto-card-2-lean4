@@ -47,4 +47,16 @@ private def hypothesis : Rulings := { newestFirst := some true, spentDestination
 #guard succeeds (counter { hypothesis with refundNegated := some true }) fun x =>
   (x.1.board .second).chakra.available == 5
 
+private def withoutCounter (targets : List CardId) := do
+  let e := Edit.begin (counterCfg hypothesis) board
+  let f ← e.enter third .first .hand (id1 7)
+  let g ← (f.rest (id1 7)).setSupport .second (id2 7)
+  let (h, w) ← g.respond third window { reply with cost := [id2 2, id2 3], targets := targets }
+  let [a] := w.pending | Plan.deny "one activation expected"
+  h.resolveSupport third a ⟨w.attack, []⟩
+
+#guard refused (withoutCounter [id1 7, id1 7])
+#guard succeeds (withoutCounter [id1 7]) fun x =>
+  (x.1.board .first).zones .field == [] && (x.1.board .first).zones .trash == [id1 7]
+
 end NarutoCard.Fixture
