@@ -57,10 +57,12 @@ inductive Timing where
 
 inductive Op where
   | deploy | stop | heal (n : Nat) | lose (n : Nat) | koRested | negate
+  | koAll | koOne | bounce
   deriving DecidableEq, Repr
 
 inductive Targets where
   | none | rested (maxCount : Nat) | opponentSupport
+  | character (allowEX : Bool)
   deriving DecidableEq, Repr
 
 structure Support where
