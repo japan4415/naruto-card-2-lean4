@@ -60,6 +60,11 @@ theorem replay_spec : replay cfg s is = .ok u ↔ Run (Step cfg) s is u := by
 def Reachable (cfg : Config) (u : GameState) :=
   ∃ setup s is, Init cfg setup s ∧ Run (Step cfg) s is u
 
+theorem Reachable.run (h : Reachable cfg s) (steps : Run (Step cfg) s is u) :
+    Reachable cfg u := by
+  obtain ⟨setup, start, inputs, init, path⟩ := h
+  exact ⟨setup, start, inputs ++ is, init, path.append steps⟩
+
 theorem reachable_wf (h : Reachable cfg u) : WellFormed cfg u := by
   obtain ⟨_, _, _, start, path⟩ := h
   exact run_preserves (inv := WellFormed cfg) (fun wf st => step_preserves wf st)
@@ -76,8 +81,11 @@ theorem record_spec {r : Record} : r.run = .ok u ↔
     rw [Record.run, init_spec.mpr start]
     exact replay_spec.mpr path
 
-theorem record_wf {r : Record} (h : r.run = .ok u) : WellFormed r.config u := by
+theorem Record.reachable {r : Record} (h : r.run = .ok u) : Reachable r.config u := by
   obtain ⟨s, start, path⟩ := record_spec.mp h
-  exact reachable_wf ⟨_, s, _, start, path⟩
+  exact ⟨_, s, _, start, path⟩
+
+theorem record_wf {r : Record} (h : r.run = .ok u) : WellFormed r.config u :=
+  reachable_wf (Record.reachable h)
 
 end NarutoCard
