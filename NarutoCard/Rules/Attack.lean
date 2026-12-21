@@ -62,8 +62,19 @@ def resolve (e : Edit cfg b) (a : Attack) : Plan (Edit cfg b) := do
 theorem stopped (e : Edit cfg b) (a : Attack) :
     (e.resolve { a with stopped := true }).eval = .ok e := rfl
 
-theorem hit_accumulates (e : Edit cfg b) (c : CardId) (d : Nat) :
-    ((e.status c (fun u => { u with wounds := u.wounds + d })).read c).wounds =
-      (e.read c).wounds + d := by simp
+theorem hit_survives (e : Edit cfg b) (c : CardId) (d hp : Nat)
+    (known : (cfg.card c).bind CardDef.hp = some hp) (live : (e.read c).wounds + d < hp) :
+    ∃ f, (e.hit c d).eval = .ok f ∧ (f.read c).wounds = (e.read c).wounds + d ∧
+      ∀ j, j ≠ c → f.read j = e.read j := by
+  refine ⟨e.status c (fun u => { u with wounds := (e.read c).wounds + d }), ?_,
+    by simp, fun j h => e.read_other h _⟩
+  simp [hit, known, Plan.printed, Bind.bind, Pure.pure, Plan.bind, Plan.eval,
+    remaining_zero, Nat.not_le.mpr live]
+
+theorem hit_lethal (e : Edit cfg b) (c : CardId) (d hp : Nat)
+    (known : (cfg.card c).bind CardDef.hp = some hp) (ko : hp ≤ (e.read c).wounds + d) :
+    e.hit c d = (e.status c (fun u => { u with wounds := (e.read c).wounds + d })).move
+      c.owner .field .trash c := by
+  simp [hit, known, Plan.printed, Bind.bind, Plan.bind, remaining_zero, ko]
 
 end NarutoCard.Edit
