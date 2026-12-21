@@ -77,4 +77,11 @@ theorem progress {cfg : Config} {s : GameState} (live : Playing s)
       split <;> trivial
     exact False.elim (all.no_reject (illegal_sound bad))
 
+theorem reachable_progress {cfg : Config} {s : GameState} (start : Reachable cfg s)
+    (live : Playing s) (ready : PendingReady cfg s)
+    (covered : Covered cfg s (fallback cfg s)) :
+    ∃ i t, Step cfg s i t ∧ WellFormed cfg t := by
+  obtain ⟨t, h⟩ := progress live ready covered
+  exact ⟨_, t, h, step_preserves (reachable_wf start) h⟩
+
 end NarutoCard
