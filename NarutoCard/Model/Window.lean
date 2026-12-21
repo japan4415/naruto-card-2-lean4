@@ -19,6 +19,11 @@ structure Activation where
   negated : Bool := false
   deriving DecidableEq, Repr
 
+structure Queue where
+  attack : Option Attack
+  pending : List Activation
+  deriving DecidableEq, Repr
+
 structure Window where
   attack : Option Attack
   priority : Seat

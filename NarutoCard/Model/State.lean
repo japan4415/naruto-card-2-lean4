@@ -1,4 +1,5 @@
 import NarutoCard.Model.Board
+import NarutoCard.Model.Window
 
 namespace NarutoCard
 
@@ -18,6 +19,10 @@ inductive Request where
 inductive Control where
   | phase (phase : Phase)
   | choose (player : Seat) (request : Request)
+  | declared (attack : Attack)
+  | window (responses : Window)
+  | resolving (current : Activation) (remaining : Queue)
+  | combat (attack : Attack)
   | won (winner : Seat)
   deriving DecidableEq, Repr
 
