@@ -1,0 +1,80 @@
+import NarutoCard.Rules.Main
+import NarutoCard.Model.Attack
+
+namespace NarutoCard.Edit
+variable {cfg : Config} {b : Board}
+
+def ref (e : Edit cfg b) (c : CardId) : Reference := ⟨c, (e.read c).incarnation⟩
+
+def present (e : Edit cfg b) (p : Seat) (c : CardId) : Bool :=
+  c == (cfg.roster p).leader || ((e.board p).zones .field).contains c
+
+def offense (e : Edit cfg b) (c : CardId) : Plan Offense := do
+  let printed ← Plan.printed ((cfg.card c).bind CardDef.offense) "attacker stats"
+  return printed.boost (e.read c).bonus
+
+def haste (e : Edit cfg b) (c : CardId) : Plan Bool := do
+  if (e.read c).muted then return ← .question "muted haste"
+  let d ← Plan.printed (cfg.card c) "attacker"
+  match d.hasteAt with
+  | none => return false
+  | some n => return n ≤ (← e.offense c).power
+
+def declare (e : Edit cfg b) (t : Turn) (src dst : CardId) :
+    Plan (Edit cfg b × Attack) := do
+  let p := t.actor
+  let _ ← Plan.need (e.present p src = true ∧ e.present p.other dst = true) "combatants"
+  let _ ← Plan.need ((e.read src).orientation = .active) "attacker rested"
+  let _ ← Plan.need ((e.read src).blockedTurn ≠ some t.number) "attack prohibited"
+  let _ ← Plan.need (dst = (cfg.roster p.other).leader ∨
+    (e.read dst).orientation = .rested) "target active"
+  let fresh := (e.read src).entered == t.number
+  if fresh then
+    let rush ← e.haste src
+    let _ ← Plan.need (rush = true) "entered this turn"
+    if t.personal == 1 then
+      let allowed ← Plan.known cfg.rulings.firstHaste "first attack with haste"
+      let _ ← Plan.need (allowed = true) "first turn"
+  else
+    let _ ← Plan.need (t.personal > 1) "first turn"
+  return (e.rest src, ⟨e.ref src, e.ref dst, fresh, false⟩)
+
+def hit (e : Edit cfg b) (c : CardId) (d : Nat) : Plan (Edit cfg b) := do
+  let hp ← Plan.printed ((cfg.card c).bind CardDef.hp) "target HP"
+  let total := (e.read c).wounds + d
+  let f := e.status c fun u => { u with wounds := total }
+  if remaining hp total = 0 then f.move c.owner .field .trash c else return f
+
+def resolve (e : Edit cfg b) (a : Attack) : Plan (Edit cfg b) := do
+  if a.stopped then return e
+  let src := a.source.id
+  let dst := a.target.id
+  if !(e.present src.owner src && e.present dst.owner dst &&
+      e.ref src == a.source && e.ref dst == a.target) then
+    return ← .question "combatant departed"
+  if a.usedHaste then
+    if !(← e.haste src) then return ← .question "haste lost"
+  let stats ← e.offense src
+  if dst = (cfg.roster dst.owner).leader then
+    return e.info dst.owner fun i => { i with life := i.life - damage stats .leader }
+  e.hit dst (damage stats .character)
+
+theorem stopped (e : Edit cfg b) (a : Attack) :
+    (e.resolve { a with stopped := true }).eval = .ok e := rfl
+
+theorem hit_survives (e : Edit cfg b) (c : CardId) (d hp : Nat)
+    (known : (cfg.card c).bind CardDef.hp = some hp) (live : (e.read c).wounds + d < hp) :
+    ∃ f, (e.hit c d).eval = .ok f ∧ (f.read c).wounds = (e.read c).wounds + d ∧
+      ∀ j, j ≠ c → f.read j = e.read j := by
+  refine ⟨e.status c (fun u => { u with wounds := (e.read c).wounds + d }), ?_,
+    by simp, fun j h => e.read_other h _⟩
+  simp [hit, known, Plan.printed, Bind.bind, Pure.pure, Plan.bind, Plan.eval,
+    remaining_zero, Nat.not_le.mpr live]
+
+theorem hit_lethal (e : Edit cfg b) (c : CardId) (d hp : Nat)
+    (known : (cfg.card c).bind CardDef.hp = some hp) (ko : hp ≤ (e.read c).wounds + d) :
+    e.hit c d = (e.status c (fun u => { u with wounds := (e.read c).wounds + d })).move
+      c.owner .field .trash c := by
+  simp [hit, known, Plan.printed, Bind.bind, Plan.bind, remaining_zero, ko]
+
+end NarutoCard.Edit

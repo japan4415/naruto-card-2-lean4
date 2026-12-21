@@ -14,3 +14,5 @@ import NarutoCard.Rules.Init
 import NarutoCard.Game.Plan
 import NarutoCard.Game.Edit
 import NarutoCard.Rules.Main
+import NarutoCard.Model.Attack
+import NarutoCard.Rules.Attack
