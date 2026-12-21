@@ -1,0 +1,26 @@
+import NarutoCard.Model.Board
+
+namespace NarutoCard
+
+inductive Outcome (α : Type) where
+  | ok (value : α)
+  | illegal (reason : String)
+  | unresolved (question : String)
+  | unsupported (feature : String)
+  deriving Repr, DecidableEq
+
+inductive Control where
+  | phase (phase : Phase)
+  | won (winner : Seat)
+  deriving DecidableEq, Repr
+
+structure GameState where
+  board : Board
+  turn : Turn
+  control : Control
+
+/-- The control tag carries its own phase or winner. No independent
+    pending-input slot can survive a transition to a terminal tag. -/
+def WellFormed (cfg : Config) (s : GameState) := Board.OK cfg s.board
+
+end NarutoCard
