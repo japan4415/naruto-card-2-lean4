@@ -1,4 +1,5 @@
 import NarutoCard.Effects.Support
+import NarutoCard.Effects.KO
 
 namespace NarutoCard
 
@@ -31,10 +32,7 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     return (e, { q with attack := some { attack with stopped := true } })
   | .heal n => return (e.info p (fun i => { i with life := i.life + n }), q)
   | .lose n => return (e.info p (fun i => { i with life := i.life - n }), q)
-  | .koAll =>
-    let ids := (e.board .first).zones .field ++ (e.board .second).zones .field
-    let f ← ids.foldlM (fun f id => f.move id.owner .field .trash id) e
-    return (f, q)
+  | .koAll => return (e.koAll, q)
   | .koOne | .bounce | .doublePower =>
     let [target] := a.refs | .missing "character reference"
     let id := target.id
