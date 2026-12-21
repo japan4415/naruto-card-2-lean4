@@ -5,3 +5,4 @@ import NarutoCard.Tests.Chakra
 import NarutoCard.Tests.Damage
 import NarutoCard.Tests.Deck
 import NarutoCard.Tests.Turn
+import NarutoCard.Tests.Deal
