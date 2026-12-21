@@ -88,4 +88,22 @@ theorem Record.reachable {r : Record} (h : r.run = .ok u) : Reachable r.config u
 theorem record_wf {r : Record} (h : r.run = .ok u) : WellFormed r.config u :=
   reachable_wf (Record.reachable h)
 
+/-- Each input of this particular record is covered at the state
+    reached by its own prefix, including automatic steps. -/
+def Record.CoveredInputs (r : Record) : Prop :=
+  ∀ xs i ys, r.inputs = xs ++ i :: ys →
+    ∃ a t, ({ r with inputs := xs } : Record).run = .ok a ∧
+      Reachable r.config a ∧ Covered r.config a i ∧ Step r.config a i t ∧
+      WellFormed r.config t
+
+theorem Record.covered_inputs {r : Record} {u : GameState} (ok : r.run = .ok u) :
+    r.CoveredInputs := by
+  intro xs i ys eq
+  obtain ⟨start, init, path⟩ := record_spec.mp ok
+  rw [eq] at path
+  obtain ⟨a, t, before, st, _⟩ := path.atInput
+  have reach : Reachable r.config a := ⟨r.setup, start, xs, init, before⟩
+  exact ⟨a, t, record_spec.mpr ⟨start, init, before⟩, reach, st.covered, st,
+    step_preserves (reachable_wf reach) st⟩
+
 end NarutoCard
