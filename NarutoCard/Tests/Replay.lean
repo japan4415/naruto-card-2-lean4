@@ -51,9 +51,12 @@ private def lastDraw (number : CardNo) (leader : CardDef) (cost : List CardId)
 
 private def lastTop := lastDraw "N-012" Cards.n012 []
 
-#guard ok (record beforeLast).run fun s =>
-  s.control == .phase .main && s.turn.actor == .second &&
-  (s.board .second).zones .deck == [id2 36]
+private def lastExile := lastDraw "ST02-001" Cards.st02001 [id2 2] (some false)
+
+#guard [lastTop none, lastTop (some true), lastTop (some false), lastExile].all fun r =>
+  ok { r with inputs := beforeLast }.run fun s =>
+    s.control == .phase .main && s.turn.actor == .second && s.turn.personal == 12 &&
+    (s.board .second).zones .deck == [id2 36] && ((s.board .second).zones .hand).length == 29
 #guard match (lastTop none).run with
   | .unresolved "empty before choice" => true
   | _ => false
@@ -69,7 +72,7 @@ private def lastTop := lastDraw "N-012" Cards.n012 []
       ((t.board .second).zones .hand).length == 29 &&
       ((t.board .second).zones .hand).head? == some (id2 36)
 #guard
-  let r := lastDraw "ST02-001" Cards.st02001 [id2 2] (some false)
+  let r := lastExile
   ok r.run fun s =>
     s.control == .choose .second (.hand .exile) && (s.board .second).chakra.available == 4 &&
     ok (step r.config s (.play .second (.answer (.card (id2 36))))) fun t =>
