@@ -32,4 +32,11 @@ private def defend (n : CardNo) (d victim : CardDef) := do
       (y.1.board .second).info.life == 17
     | _ => false
 
+#guard succeeds (field "N-004" wipe n003) fun e =>
+  succeeds (e.move .first .hand .trash (id1 8)) fun f =>
+    succeeds (f.enter third .first .hand (id1 9)) fun g =>
+      (g.koAll.board .first).zones .trash == [id1 7, id1 9, id1 8] &&
+      (g.koAll.board .second).zones .trash == [id2 8] &&
+      (g.koAll.board .second).zones .support == [id2 7]
+
 end NarutoCard.Fixture
