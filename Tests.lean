@@ -8,3 +8,4 @@ import NarutoCard.Tests.Turn
 import NarutoCard.Tests.Deal
 import NarutoCard.Tests.Init
 import NarutoCard.Tests.Plan
+import NarutoCard.Tests.Edit

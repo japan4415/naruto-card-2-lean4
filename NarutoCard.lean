@@ -12,3 +12,4 @@ import NarutoCard.Rules.Deal
 import NarutoCard.Model.State
 import NarutoCard.Rules.Init
 import NarutoCard.Game.Plan
+import NarutoCard.Game.Edit
