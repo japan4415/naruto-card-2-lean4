@@ -17,6 +17,27 @@ inductive Kind where
 
 def Kind.mobile (k : Kind) : Bool := k == .character || k == .ex
 
+inductive Frequency where
+  | once | unmarked | repeatable
+  deriving DecidableEq, Repr
+
+inductive Destination where
+  | top | exile
+  deriving DecidableEq, Repr
+
+inductive MainEffect where
+  | boost (amount : Nat)
+  | cycle (destination : Destination)
+  | readySummon (maxCharacters : Nat)
+  deriving DecidableEq, Repr
+
+structure Ability where
+  id : EffectId
+  cost : Nat
+  frequency : Frequency
+  effect : MainEffect
+  deriving DecidableEq, Repr
+
 /-- Missing printed values must be resolved before a rule can read them. -/
 structure CardDef where
   revision : String
@@ -27,6 +48,7 @@ structure CardDef where
   hp : Option Nat := none
   recovery : Bool := false
   hasteAt : Option Nat := none
+  main : Option Ability := none
   deriving DecidableEq, Repr
 
 structure Roster where
@@ -50,6 +72,7 @@ def Edition.deckSize : Edition → Nat
     interaction is settled by default. See rules-research §6. -/
 structure Rulings where
   firstHaste : Option Bool := none
+  repeatUnmarked : Option Bool := none
   deriving DecidableEq, Repr
 
 /-- The catalog selects a single revision per number, shared across seats. -/
