@@ -26,3 +26,4 @@ import NarutoCard.Model.Window
 import NarutoCard.Cards.Support
 import NarutoCard.Effects.Support
 import NarutoCard.Effects.Resolve
+import NarutoCard.Rules.Victory

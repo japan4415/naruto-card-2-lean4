@@ -2,11 +2,6 @@ import NarutoCard.Effects.Support
 
 namespace NarutoCard
 
-structure Queue where
-  attack : Option Attack
-  pending : List Activation
-  deriving DecidableEq, Repr
-
 def Window.close (w : Window) (r : Rulings) : Plan Queue := do
   if w.pending.length ≤ 1 then return ⟨w.attack, w.pending⟩
   let newest ← Plan.known r.newestFirst "multiple support resolution order"
