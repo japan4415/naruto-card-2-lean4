@@ -29,19 +29,45 @@ def checkTargets (e : Edit cfg b) (w : Window) (a : Reply) : Targets → Plan Un
       x.serial == serial && x.reply.card.owner != w.priority && !x.negated) = true)
       "opposing activation"
 
+def sources (e : Edit cfg b) (t : Turn) (p : Seat) :=
+  (e.board p).zones .support ++ (if p = t.actor then (e.board p).zones .hand else [])
+
+def timing (t : Turn) (w : Window) (s : Support) : Bool :=
+  match s.timing with
+  | .defending => w.attack.isSome && w.priority != t.actor
+  | .ownMain => w.attack.isNone && w.priority == t.actor
+  | .quick => true
+  | .response => !w.pending.isEmpty
+
+/-- A necessary condition only. Target selection and the exact payment
+    are still checked before an activation is accepted. -/
+def offer (e : Edit cfg b) (t : Turn) (w : Window) (s : Support) : Bool :=
+  timing t w s && s.cost ≤ (e.board w.priority).chakra.available
+
+theorem offer_of_payable {e : Edit cfg b} {t : Turn} {w : Window} {s : Support}
+    {picks : List CardId} (hb : Board.OK cfg b) (time : timing t w s = true)
+    (pay : (e.board w.priority).chakra.CanPay s.cost picks) :
+    e.offer t w s = true := by
+  let pool := (e.board w.priority).chakra
+  have paid : pool.payChakra s.cost picks = some { pool with spent := picks ++ pool.spent } :=
+    Chakra.pay_spec.mpr ⟨pay, rfl, rfl⟩
+  have enough := Chakra.pay_count (e.keep hb w.priority).2.2.2.1 paid
+  have bound : s.cost ≤ (e.board w.priority).chakra.available :=
+    enough ▸ Nat.le_add_left _ _
+  simp [offer, time, bound]
+
+def candidate (e : Edit cfg b) (t : Turn) (w : Window) : Bool :=
+  (e.sources t w.priority).any fun c => ((cfg.card c).bind CardDef.support).any (e.offer t w)
+
 def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
     Plan (Edit cfg b × Window) := do
   let p := w.priority
   let c := a.card
   let _ ← Plan.need (c.owner = p ∧ w.pending.all (fun x => x.reply.card != c) = true)
     "unavailable support"
+  let _ ← Plan.need (c ∈ e.sources t p) "support source"
   let s ← Plan.printed ((cfg.card c).bind CardDef.support) "support text"
-  let allowed := match s.timing with
-    | .defending => w.attack.isSome && p != t.actor
-    | .ownMain => w.attack.isNone && p == t.actor
-    | .quick => true
-    | .response => !w.pending.isEmpty
-  let _ ← Plan.need (allowed = true) "support timing"
+  let _ ← Plan.need (e.offer t w s = true) "support timing or cost"
   let f ← if c ∈ (e.board p).zones .support then pure e else do
     let _ ← Plan.need (p = t.actor ∧ c ∈ (e.board p).zones .hand) "must be set"
     if ((e.board p).zones .support).length ≥ 5 then
@@ -50,5 +76,21 @@ def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
   e.checkTargets w a s.targets
   let paid ← f.pay p s.cost a.cost
   return (paid, w.after ⟨w.pending.length, a, a.targets.map e.ref, s.ops, false⟩)
+
+theorem respond_candidate {e : Edit cfg b} {t : Turn} {w : Window} {a : Reply}
+    {u : Edit cfg b × Window} (h : (e.respond t w a).eval = .ok u) :
+    e.candidate t w = true := by
+  simp only [respond, Plan.need, Plan.printed, Bind.bind, Plan.bind, Plan.eval] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  next src =>
+    apply List.any_eq_true.mpr
+    refine ⟨a.card, src, ?_⟩
+    split at h
+    · next s data =>
+      simp only [Plan.bind, Plan.eval] at h
+      split at h <;> try contradiction
+      next eligible => rw [data]; exact eligible
+    · contradiction
 
 end NarutoCard.Edit
