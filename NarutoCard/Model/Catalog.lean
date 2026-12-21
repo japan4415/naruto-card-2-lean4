@@ -26,6 +26,7 @@ structure CardDef where
   offense : Option Offense := none
   hp : Option Nat := none
   recovery : Bool := false
+  hasteAt : Option Nat := none
   deriving DecidableEq, Repr
 
 structure Roster where
@@ -45,6 +46,12 @@ def Edition.deckSize : Edition → Nat
   | .demo => 30
   | .retail => 50
 
+/-- Additional hypotheses must be explicit in a replay. No unresolved
+    interaction is settled by default. See rules-research §6. -/
+structure Rulings where
+  firstHaste : Option Bool := none
+  deriving DecidableEq, Repr
+
 /-- The catalog selects a single revision per number, shared across seats. -/
 structure Config where
   edition : Edition
@@ -52,6 +59,7 @@ structure Config where
   catalog : CardNo → Option CardDef
   key : CardId → CardKey
   roster : Seat → Roster
+  rulings : Rulings := {}
 
 def Config.card (cfg : Config) (id : CardId) : Option CardDef := do
   let key := cfg.key id

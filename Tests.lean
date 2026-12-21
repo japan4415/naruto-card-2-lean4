@@ -10,3 +10,4 @@ import NarutoCard.Tests.Init
 import NarutoCard.Tests.Plan
 import NarutoCard.Tests.Edit
 import NarutoCard.Tests.Main
+import NarutoCard.Tests.Attack
