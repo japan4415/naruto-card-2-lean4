@@ -20,7 +20,7 @@ private def number (c : CardId) : CardNo :=
       let ns := numbers c.owner
       ns[(n - 7) % ns.length]?.getD "missing"
 
-private def cfg : Config :=
+def cfg : Config :=
   { demo with
     catalogVersion := "observed-2026-12/fixture"
     catalog := fun n => if n = "test-chakra" then
