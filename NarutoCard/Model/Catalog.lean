@@ -25,6 +25,7 @@ structure CardDef where
   life : Option Nat := none
   offense : Option Offense := none
   hp : Option Nat := none
+  recovery : Bool := false
   deriving DecidableEq, Repr
 
 structure Roster where
