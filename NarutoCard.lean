@@ -9,3 +9,5 @@ import NarutoCard.Rules.Deck
 import NarutoCard.Rules.Turn
 import NarutoCard.Model.Board
 import NarutoCard.Rules.Deal
+import NarutoCard.Model.State
+import NarutoCard.Rules.Init
