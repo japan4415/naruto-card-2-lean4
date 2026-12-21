@@ -51,6 +51,12 @@ def hit (e : Edit cfg b) (c : CardId) (d : Nat) : Plan (Edit cfg b) := do
   let f := e.status c fun u => { u with wounds := total }
   if remaining hp total = 0 then f.move c.owner .field .trash c else return f
 
+def applyDamage (e : Edit cfg b) (src dst : CardId) : Plan (Edit cfg b) := do
+  if dst = (cfg.roster dst.owner).leader then
+    let stats ← Plan.printed ((cfg.card src).bind CardDef.offense) "attacker DMG"
+    return e.info dst.owner fun i => { i with life := i.life - damage stats .leader }
+  e.hit dst (damage (← e.offense src) .character)
+
 def resolve (e : Edit cfg b) (a : Attack) : Plan (Edit cfg b) := do
   if a.stopped then return e
   let src := a.source.id
@@ -60,10 +66,7 @@ def resolve (e : Edit cfg b) (a : Attack) : Plan (Edit cfg b) := do
     return ← .question "combatant departed"
   if a.usedHaste then
     if !(← e.haste src) then return ← .question "haste lost"
-  if dst = (cfg.roster dst.owner).leader then
-    let stats ← Plan.printed ((cfg.card src).bind CardDef.offense) "attacker DMG"
-    return e.info dst.owner fun i => { i with life := i.life - damage stats .leader }
-  e.hit dst (damage (← e.offense src) .character)
+  e.applyDamage src dst
 
 theorem stopped (e : Edit cfg b) (a : Attack) :
     (e.resolve { a with stopped := true }).eval = .ok e := rfl

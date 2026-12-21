@@ -33,3 +33,4 @@ import NarutoCard.Game.Replay
 import NarutoCard.Game.Progress
 import NarutoCard.Cards.Registry
 import NarutoCard.Game.Premises
+import NarutoCard.Game.CombatProgress
