@@ -24,7 +24,7 @@ def zones (d : Deal) (n : Nat) : Zones
   | _ => []
 
 def player (d : Deal) (roster : Roster) (r : Schedule) (life : Nat) : PlayerState :=
-  ⟨d.zones r.hand, ⟨roster.chakra, []⟩, ⟨life, fun _ => {}⟩⟩
+  ⟨d.zones r.hand, ⟨roster.chakra, []⟩, { life := life }⟩
 
 variable {d : Deal} {r : Schedule} {xs : List CardId}
 

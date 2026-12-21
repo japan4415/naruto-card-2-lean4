@@ -27,7 +27,9 @@ variable {cfg : Config} {b : Board}
 def mainAction (e : Edit cfg b) (t : Turn) (action : Action) : Plan (Edit cfg b × Control) := do
   let p := t.actor
   match action with
-  | .summon c => return (← e.summon t c, .phase .main)
+  | .summon c =>
+    let f ← e.summon t c
+    return (f, f.onEntry p c)
   | .recharge => return (← e.recharge t, .phase .main)
   | .main id pay target => e.useMain t id pay target
   | .ex c a b' => e.playEX t c a b'
