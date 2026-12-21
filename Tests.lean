@@ -25,3 +25,4 @@ import NarutoCard.Tests.Registry
 import NarutoCard.Tests.Targets
 import NarutoCard.Tests.Double
 import NarutoCard.Tests.Reveal
+import NarutoCard.Tests.SingleEX

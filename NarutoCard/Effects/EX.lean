@@ -31,6 +31,7 @@ def playEX (e : Edit cfg b) (t : Turn) (c a b' : CardId) :
     Plan (Edit cfg b × Control) := do
   let p := t.actor
   let _ ← Plan.need (cfg.isKind c .ex = true ∧ c ∈ (e.board p).zones .hand) "EX in hand"
+  let _ ← Plan.need (((cfg.card c).bind CardDef.singleEX).isNone = true) "one sacrifice required"
   let req ← Plan.printed ((cfg.card c).bind CardDef.ex) "EX condition"
   let f ← e.sacrifice p a b' req.minimumPower
   let g ← f.enter t p .hand c
@@ -66,6 +67,30 @@ theorem reveal_keeps_deck {e f : Edit cfg b} {c : CardId} {p : Seat}
     simp [info, Board.set, hx]
   · contradiction
 
+def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
+    Plan (Edit cfg b × Control) := do
+  let p := t.actor
+  let _ ← Plan.need (cfg.isKind c .ex = true ∧ c ∈ (e.board p).zones .hand) "EX in hand"
+  let _ ← Plan.need (((cfg.card c).bind CardDef.ex).isNone = true) "two sacrifices required"
+  let (minimum, effect) ← Plan.printed ((cfg.card c).bind CardDef.singleEX) "EX condition"
+  let _ ← Plan.need (a ∈ (e.board p).zones .field) "own character"
+  if minimum > 0 then
+    let stats ← e.offense a
+    let _ ← Plan.need (minimum ≤ stats.power) "insufficient power"
+  let f ← e.move p .field .trash a
+  let g ← f.enter t p .hand c
+  match effect with
+  | .named name => return (g, .choose p (.named name))
+  | .reveal =>
+    let (h, top) ← g.revealTop p
+    if cfg.isKind top .ex then return (h, .phase .main)
+    let u ← h.enter t p .deck top
+    let ctrl := u.onEntry p top
+    if ((u.board p).zones .deck).isEmpty && ctrl != .phase .main then
+      let loses ← Plan.known cfg.rulings.loseDuringEffect "empty before entry effect"
+      if loses then return (u, .won p.other)
+    return (u, ctrl)
+
 def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
     Plan (Edit cfg b) := do
   match r, a with
@@ -80,12 +105,20 @@ def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
     if trait ∈ d.traits then
       return f.status c fun u => { u with blockedTurn := some t.next.number }
     return f
-  | .twin _, .skip => return e
-  | .twin src, .search z c order =>
+  | .twin _, .skip | .named _, .skip => return e
+  | .twin _, .search z c order | .named _, .search z c order =>
     let _ ← Plan.need ((z = .deck ∨ z = .trash) ∧ c ∈ (e.board p).zones z) "search zone"
-    let same ← matchesCard cfg src c
-    let _ ← Plan.need (same = true) "not the same card"
-    let f ← e.enter t p z c true
+    let muted ← match r with
+      | .twin src => do
+        let same ← matchesCard cfg src c
+        let _ ← Plan.need (same = true) "not the same card"
+        pure true
+      | .named name => do
+        let printed ← Plan.printed ((cfg.card c).bind CardDef.printedName) "name"
+        let _ ← Plan.need (printed = name) "name mismatch"
+        pure false
+      | _ => Plan.deny "not a search"
+    let f ← e.enter t p z c muted
     let shuffle ← if z = .deck then Plan.known cfg.rulings.shuffleSearch "shuffle after search"
                   else pure false
     match shuffle, order with
