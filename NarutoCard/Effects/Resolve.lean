@@ -26,7 +26,9 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
   let c := a.reply.card
   let p := c.owner
   match op with
-  | .deploy => return (← e.enter t p .support c, q)
+  | .deploy =>
+    if c ∉ (e.board p).zones .support then return ← .question "support departed"
+    return (← e.enter t p .support c, q)
   | .stop =>
     let some attack := q.attack | .missing "stop outside attack"
     return (e, { q with attack := some { attack with stopped := true } })
@@ -56,15 +58,18 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     let rest := q.pending.map (fun x => if x.serial = id then { x with negated := true } else x)
     return (e, { q with pending := rest })
 
+def resolveOps (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
+    Plan (Edit cfg b × Queue) := do
+  if a.negated then
+    let refund ← Plan.known cfg.rulings.refundNegated "refund negated payment"
+    return (if refund then e.refund a.reply.card.owner a.reply.cost else e, tail)
+  a.ops.foldlM (runOp t a) (e, tail)
+
 def resolveSupport (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
     Plan (Edit cfg b × Queue) := do
   let c := a.reply.card
   let p := c.owner
-  let (f, q) ← if a.negated then do
-    let refund ← Plan.known cfg.rulings.refundNegated "refund negated payment"
-    -- Continue to the configured destination even when the effect is negated.
-    pure (if refund then e.refund p a.reply.cost else e, tail)
-  else a.ops.foldlM (runOp t a) (e, tail)
+  let (f, q) ← e.resolveOps t a tail
   if c ∈ (f.board p).zones .support then
     let dst ← Plan.known cfg.rulings.spentDestination "spent support destination"
     if dst != .trash && dst != .exile then return ← .missing "support destination"

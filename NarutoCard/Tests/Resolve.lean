@@ -65,4 +65,20 @@ private def withoutCounter (targets : List CardId) := do
 #guard succeeds (withoutCounter [id1 7]) fun x =>
   (x.1.board .first).zones .field == [] && (x.1.board .first).zones .trash == [id1 7]
 
+private def pendingDeployment : Activation := ⟨0, reply, [], [.deploy], false⟩
+
+-- A support that departed before resolution must never be treated as
+-- a new illegal player input, or as a fresh card with the same number.
+#guard match (edit.resolveSupport third pendingDeployment ⟨some attack, []⟩).eval with
+  | .unresolved "support departed" => true
+  | _ => false
+
+private def noDestination : Config :=
+  { counterCfg {} with rulings := { refundNegated := some false } }
+#guard succeeds ((Edit.begin noDestination board).setSupport .second (id2 7)) fun e =>
+  let a := { pendingDeployment with negated := true }
+  match (e.resolveSupport third a ⟨some attack, []⟩).eval with
+  | .unresolved "spent support destination" => true
+  | _ => false
+
 end NarutoCard.Fixture
