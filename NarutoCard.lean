@@ -7,3 +7,4 @@ import NarutoCard.Rules.Damage
 import NarutoCard.Model.Catalog
 import NarutoCard.Rules.Deck
 import NarutoCard.Rules.Turn
+import NarutoCard.Model.Board
