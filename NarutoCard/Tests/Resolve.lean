@@ -1,0 +1,50 @@
+import NarutoCard.Effects.Resolve
+import NarutoCard.Tests.Support
+
+namespace NarutoCard.Fixture
+open Cards
+
+def respondOnce (n : CardNo) (d : CardDef) := do
+  let e ← (support n d).setSupport .second (id2 7)
+  let (f, w) ← e.respond third window reply
+  let q ← w.close {}
+  let a :: xs := q.pending | Plan.deny "missing activation"
+  f.resolveSupport third a { q with pending := xs }
+
+#guard succeeds (respondOnce "N-008" n008) fun x =>
+  (x.1.board .second).zones .field == [id2 7] &&
+  x.2.attack == some { attack with stopped := true } &&
+  (x.1.board .second).info.life == 17
+#guard succeeds (respondOnce "N-018" n018) fun x =>
+  (x.1.board .second).zones .field == [id2 7] &&
+  x.2.attack == some attack && (x.1.board .second).info.life == 19
+
+private def counterCfg (rules : Rulings) : Config :=
+  { install (install demo (id2 7) "N-006" n006) (id1 8) "N-016" n016 with rulings := rules }
+
+private def counter (rules : Rulings) := do
+  let e := Edit.begin (counterCfg rules) board
+  let f ← e.enter third .first .hand (id1 7)
+  let g ← (f.rest (id1 7)).setSupport .second (id2 7)
+  let (h, w) ← g.respond third window { reply with cost := [id2 2, id2 3], targets := [id1 7] }
+  let (i, v) ← h.respond third w { card := id1 8, cost := [id1 2], against := some 0 }
+  let q ← v.close rules
+  let a :: rest := q.pending | Plan.deny "missing first"
+  let (j, u) ← i.resolveSupport third a { q with pending := rest }
+  let b :: xs := u.pending | Plan.deny "missing second"
+  j.resolveSupport third b { u with pending := xs }
+
+private def hypothesis : Rulings := { newestFirst := some true, spentDestination := some .trash }
+#guard match (counter {}).eval with
+  | .unresolved "multiple support resolution order" => true
+  | _ => false
+#guard match (counter hypothesis).eval with
+  | .unresolved "refund negated payment" => true
+  | _ => false
+#guard succeeds (counter { hypothesis with refundNegated := some false }) fun x =>
+  (x.1.board .first).zones .field == [id1 7] && (x.1.board .first).info.life == 14 &&
+  (x.1.board .second).chakra.available == 3 && x.2.pending.isEmpty
+#guard succeeds (counter { hypothesis with refundNegated := some true }) fun x =>
+  (x.1.board .second).chakra.available == 5
+
+end NarutoCard.Fixture

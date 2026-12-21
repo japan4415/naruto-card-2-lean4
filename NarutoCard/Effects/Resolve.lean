@@ -1,0 +1,75 @@
+import NarutoCard.Effects.Support
+
+namespace NarutoCard
+
+structure Queue where
+  attack : Option Attack
+  pending : List Activation
+  deriving DecidableEq, Repr
+
+def Window.close (w : Window) (r : Rulings) : Plan Queue := do
+  if w.pending.length ≤ 1 then return ⟨w.attack, w.pending⟩
+  let newest ← Plan.known r.newestFirst "multiple support resolution order"
+  return ⟨w.attack, if newest then w.pending else w.pending.reverse⟩
+
+namespace Edit
+variable {cfg : Config} {b : Board}
+
+def refund (e : Edit cfg b) (p : Seat) (cost : List CardId) : Edit cfg b :=
+  let s := e.board p
+  let t : Chakra := { s.chakra with spent := s.chakra.spent.filter (fun c => !cost.contains c) }
+  have sub : t.spent.Sublist s.chakra.spent := List.filter_sublist
+  ⟨e.board.set p { s with chakra := t }, fun h =>
+    let valid := (e.keep h p).2.2.2.1
+    (e.keep h).set ((e.keep h p).chakra rfl
+      ⟨valid.1, valid.2.1.sublist sub, sub.subset.trans valid.2.2⟩)⟩
+
+def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
+    Plan (Edit cfg b × Queue) := do
+  let (e, q) := state
+  let c := a.reply.card
+  let p := c.owner
+  match op with
+  | .deploy => return (← e.enter t p .support c, q)
+  | .stop =>
+    let some attack := q.attack | .missing "stop outside attack"
+    return (e, { q with attack := some { attack with stopped := true } })
+  | .heal n => return (e.info p (fun i => { i with life := i.life + n }), q)
+  | .lose n => return (e.info p (fun i => { i with life := i.life - n }), q)
+  | .koRested =>
+    let f ← a.refs.foldlM (fun f target => do
+      if f.ref target.id != target || !f.rested target.id then
+        return ← .question "target changed before KO"
+      f.move target.id.owner .field .trash target.id) e
+    return (f, q)
+  | .negate =>
+    let some id := a.reply.against | .missing "negation target"
+    if !q.pending.any (fun x => x.serial == id) then
+      return ← .question "target already resolved"
+    let rest := q.pending.map (fun x => if x.serial = id then { x with negated := true } else x)
+    return (e, { q with pending := rest })
+
+def resolveSupport (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
+    Plan (Edit cfg b × Queue) := do
+  let c := a.reply.card
+  let p := c.owner
+  let (f, q) ← if a.negated then do
+    let refund ← Plan.known cfg.rulings.refundNegated "refund negated payment"
+    return (if refund then e.refund p a.reply.cost else e, tail)
+  else a.ops.foldlM (runOp t a) (e, tail)
+  if c ∈ (f.board p).zones .support then
+    let dst ← Plan.known cfg.rulings.spentDestination "spent support destination"
+    if dst != .trash && dst != .exile then return ← .missing "support destination"
+    return (← f.move p .support dst c, q)
+  return (f, q)
+
+theorem runOps_preserve (t : Turn) (a : Activation) (ops : List Op)
+    (s u : Edit cfg b × Queue) (_ : (ops.foldlM (runOp t a) s).Allows u) :
+    Board.OK cfg b → Board.OK cfg u.1.board := u.1.keep
+
+theorem one_support (r : Rulings) (w : Window) (a : Activation) (h : w.pending = [a]) :
+    (w.close r).eval = .ok ⟨w.attack, [a]⟩ := by
+  simp [Window.close, h, Pure.pure, Plan.eval]
+
+end Edit
+end NarutoCard
