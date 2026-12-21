@@ -33,6 +33,7 @@ import NarutoCard.Tests.ExampleRun
 import NarutoCard.Tests.InitialPaths
 import NarutoCard.Tests.MainSupportPaths
 import NarutoCard.Tests.EXPaths
+import NarutoCard.Tests.DefensePaths
 import NarutoCard
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
