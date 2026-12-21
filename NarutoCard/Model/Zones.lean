@@ -101,6 +101,11 @@ theorem move_perm (h : move z src dst c = some w) : (ids w).Perm (ids z) := by
     exact .cons c (by rw [← same]; exact (focus mid dst).symm)
   · contradiction
 
+theorem move_leaves_source (h : move z src dst c = some w)
+    (unique : (ids z).Nodup) : c ∉ w src := by
+  rw [(move_spec.mp h).2.2.1]
+  exact (List.nodup_append.mp ((focus z src).nodup unique)).1.not_mem_erase
+
 def shuffle (z : Zones) (xs : List CardId) : Option Zones :=
   if xs.Perm (z .deck) then some (put z .deck xs) else none
 
