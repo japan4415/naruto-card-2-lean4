@@ -84,7 +84,7 @@ local instance (cfg : Config) (s : PlayerState) (p : Seat) : Decidable (s.OK cfg
 private def verify (x : Scenario) :=
   decide ((x.state.board .first).OK x.cfg .first) &&
     decide ((x.state.board .second).OK x.cfg .second) &&
-    x.state.control.aligned x.state.turn
+    x.state.control.aligned x.state.turn x.state.board
 
 theorem verify_spec (x : Scenario) : verify x = true ↔ WellFormed x.cfg x.state := by
   simp only [verify, Bool.and_eq_true, decide_eq_true_eq, WellFormed, Board.OK]

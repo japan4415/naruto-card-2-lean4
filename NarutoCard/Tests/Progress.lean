@@ -22,6 +22,17 @@ example : Covered demo chooseOne (fallback demo chooseOne) := by
   intro _ _ _
   trivial
 
+example (dst : Destination) (s : GameState) (h : Reachable demo s)
+    (choice : s.control = .choose .first (.hand dst)) :
+    (s.board .first).zones .hand ≠ [] :=
+  (reachable_wf h).choice_nonempty choice
+
+private def emptyAt (k : Zone) : Board :=
+  board.set .first { board .first with zones := (board .first).zones.put k [] }
+
+#guard !chooseOne.control.aligned third (emptyAt .hand)
+#guard !(Control.choose .first (.inspect ⟨none, []⟩)).aligned third (emptyAt .deck)
+
 private def response : Window :=
   { window with passed := true, pending :=
       [⟨1, { reply with card := id1 8 }, [], [], false⟩, ⟨0, reply, [], [], false⟩] }

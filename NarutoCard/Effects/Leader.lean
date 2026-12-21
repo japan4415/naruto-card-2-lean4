@@ -26,6 +26,18 @@ def useMain (e : Edit cfg b) (t : Turn) (id : EffectId) (pay : List CardId)
       .phase .main)
   | _, _ => Plan.deny "incorrect number of targets"
 
+theorem draw_one_hand {e f : Edit cfg b} {p : Seat}
+    (h : (e.draw p 1).eval = .ok f) : (f.board p).zones .hand ≠ [] := by
+  simp only [draw] at h
+  split at h
+  · next enough =>
+    cases h
+    have pos : 1 ≤ ((e.board p).zones .deck).length := enough
+    cases hd : (e.board p).zones .deck with
+    | nil => simp [hd] at pos
+    | cons x xs => simp [Board.set, dealMore, hd]
+  · contradiction
+
 theorem cycle_pending (e f : Edit cfg b) (t : Turn) (dst : Destination)
     (h : (e.draw t.actor 1).eval = .ok f)
     (nonempty : (f.board t.actor).zones .deck ≠ []) :
