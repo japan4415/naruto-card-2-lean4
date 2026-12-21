@@ -46,7 +46,8 @@ theorem Valid.player_ok {cfg : Config} {p : Seat} (legal : LegalDeck cfg p)
     (d.player (cfg.roster p) r life).OK cfg p := by
   have nd := (List.nodup_append.mp
     (List.nodup_cons.mp (List.nodup_cons.mp legal.1).2).2).1
-  exact ⟨legal, h.perm, rfl, ⟨nd, .nil, List.nil_subset _⟩, fun _ => Nat.zero_le _⟩
+  exact ⟨legal, h.perm, rfl, ⟨nd, .nil, List.nil_subset _⟩,
+    fun _ => Nat.zero_le _, fun _ h => nomatch h⟩
 
 end Deal
 end NarutoCard

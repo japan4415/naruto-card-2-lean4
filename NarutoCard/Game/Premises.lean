@@ -41,13 +41,12 @@ theorem move_premises (hb : Board.OK cfg b) (e : Edit cfg b) (p : Seat)
     {src dst : Zone} {id : CardId} (ne : src ≠ dst) (mem : id ∈ (e.board p).zones src)
     (out : dst ≠ .support) : (e.move p src dst id).Premises := by
   refine ⟨⟨ne, mem⟩, fun _ => ⟨?_, fun _ => trivial⟩⟩
-  intro demo
-  have bound := (e.keep hb p).2.2.2.2 demo
+  have bound := (e.keep hb p).2.2.2.2
   rw [Zones.transfer_eq, Zones.put_other out.symm]
   by_cases eq : src = .support
   · subst src
     rw [Zones.put_same]
-    exact Nat.le_trans (List.erase_sublist.length_le) bound
+    exact bound.sublist List.erase_sublist
   · rw [Zones.put_other (Ne.symm eq)]
     exact bound
 

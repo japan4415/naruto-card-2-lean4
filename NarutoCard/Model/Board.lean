@@ -44,10 +44,21 @@ def Board.set (b : Board) (p : Seat) (s : PlayerState) : Board :=
 def Edition.limit (e : Edition) (n : Nat) : Prop :=
   e = .demo → n ≤ 5
 
+def Config.SupportRow (cfg : Config) (cs : List CardId) : Prop :=
+  cfg.edition.limit cs.length ∧ ∀ c ∈ cs, ((cfg.card c).bind CardDef.support).isSome = true
+
+instance (cfg : Config) (cs : List CardId) : Decidable (cfg.SupportRow cs) := by
+  unfold Config.SupportRow Edition.limit
+  infer_instance
+
+theorem Config.SupportRow.sublist {cfg : Config} {xs ys : List CardId}
+    (ok : cfg.SupportRow xs) (sub : ys.Sublist xs) : cfg.SupportRow ys :=
+  ⟨fun demo => Nat.le_trans sub.length_le (ok.1 demo), fun c hc => ok.2 c (sub.subset hc)⟩
+
 def PlayerState.OK (cfg : Config) (p : Seat) (s : PlayerState) : Prop :=
   LegalDeck cfg p ∧ s.zones.ids.Perm (cfg.roster p).deck ∧
   s.chakra.slots = (cfg.roster p).chakra ∧ s.chakra.Valid ∧
-  cfg.edition.limit (s.zones .support).length
+  cfg.SupportRow (s.zones .support)
 
 def Board.OK (cfg : Config) (b : Board) := ∀ p, (b p).OK cfg p
 
@@ -73,7 +84,7 @@ theorem PlayerState.OK.chakra (h : s.OK cfg p) {c : Chakra}
   ⟨h.1, h.2.1, slots.trans h.2.2.1, valid, h.2.2.2.2⟩
 
 theorem PlayerState.OK.zones (h : s.OK cfg p) {z : Zones}
-    (perm : z.ids.Perm s.zones.ids) (bound : cfg.edition.limit (z .support).length) :
+    (perm : z.ids.Perm s.zones.ids) (bound : cfg.SupportRow (z .support)) :
     ({ s with zones := z } : PlayerState).OK cfg p :=
   ⟨h.1, perm.trans h.2.1, h.2.2.1, h.2.2.2.1, bound⟩
 
@@ -87,6 +98,11 @@ theorem Board.OK.unique (hb : Board.OK cfg b) :
     (Board.inventory cfg b .first ++ Board.inventory cfg b .second).Nodup :=
   ((hb.inventory .first).append (hb.inventory .second)).symm.nodup
     (registered_nodup (hb .first).1 (hb .second).1)
+
+theorem PlayerState.OK.support (h : s.OK cfg p) {c : CardId}
+    (mem : c ∈ s.zones .support) :
+    ∃ ability, (cfg.card c).bind CardDef.support = some ability :=
+  Option.isSome_iff_exists.mp (h.2.2.2.2.2 c mem)
 
 theorem PlayerState.OK.mobile (h : s.OK cfg p) {k : Zone} {id : CardId}
     (mem : id ∈ s.zones k) :
