@@ -26,4 +26,17 @@ def firstAttack := thirdMain ++ [.play .first (.attack (id1 0) (id2 0)), .auto, 
   | .illegal "leader rested" => true
   | _ => false
 
+-- After twelve rounds the starter draws the final two cards on turn 25.
+private def roundInputs : List Input :=
+  [.auto, .auto, .play .first .endMain, .auto, .auto, .auto, .play .second .endMain, .auto]
+private def round12 := (List.replicate 12 roundInputs).flatten
+
+#guard ok (record round12).run fun s =>
+  ((s.board .first).zones .deck).length == 2 && ((s.board .second).zones .deck).length == 1
+#guard ok (record (round12 ++ [.auto, .auto])).run fun s =>
+  s.control == .won .second && ((s.board .first).zones .deck).isEmpty
+#guard match (record (round12 ++ [.auto, .auto, .play .first .endMain])).run with
+  | .illegal "game over" => true
+  | _ => false
+
 end NarutoCard.Fixture
