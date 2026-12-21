@@ -46,4 +46,25 @@ theorem copy_limit {cfg : Config} {p : Seat} (h : LegalDeck cfg p)
     cfg.copies (cfg.roster p).deck (cfg.key c).number ≤ 4 :=
   (h.2.2.2.2.2.2.2 c hc).2
 
+def Config.listed (cfg : Config) (p : Seat) :=
+  (cfg.roster p).all.all fun c => (cfg.catalog (cfg.key c).number).isSome
+
+theorem LegalDeck.listed {cfg : Config} {p : Seat} (h : LegalDeck cfg p) :
+    cfg.listed p = true := by
+  obtain ⟨_, _, leader, slot, _, pool, _, deck⟩ := h
+  apply List.all_eq_true.mpr
+  intro c hc
+  cases data : cfg.catalog (cfg.key c).number with
+  | some => rfl
+  | none =>
+    have absent : cfg.card c = none := by simp [Config.card, data]
+    simp only [Roster.all, List.mem_cons, List.mem_append] at hc
+    rcases hc with eq | eq | mem | mem
+    · subst c; simp [Config.isKind, absent] at leader
+    · subst c; simp [Config.isKind, absent] at slot
+    · have k := pool c mem
+      simp [Config.isKind, absent] at k
+    · have k := (deck c mem).1
+      simp [Config.compatible, absent] at k
+
 end NarutoCard
