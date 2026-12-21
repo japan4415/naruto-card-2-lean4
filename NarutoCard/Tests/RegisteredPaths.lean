@@ -25,4 +25,9 @@ theorem registered_path {n : CardNo} (h : n ∈ Cards.observed.map Cards.Entry.n
   obtain ⟨x, member, eq⟩ := List.mem_map.mp (paths_match.mem_iff.mpr h)
   exact ⟨x, member, eq, paths_valid member⟩
 
+theorem registered_coverage {n : CardNo} (h : n ∈ Cards.observed.map Cards.Entry.number) :
+    ∃ x ∈ paths, x.number = n ∧ x.Valid ∧ x.whole.CoveredInputs := by
+  obtain ⟨x, hx, number, valid⟩ := registered_path h
+  exact ⟨x, hx, number, valid, valid.covered_inputs⟩
+
 end NarutoCard.Fixture.Paths

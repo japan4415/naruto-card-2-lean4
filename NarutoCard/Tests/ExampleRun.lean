@@ -13,8 +13,10 @@ structure ExampleRun where
 namespace ExampleRun
 
 /-- Replay the whole record for assertions about the resulting card effects. -/
-def result (x : ExampleRun) : Outcome GameState :=
-  { x.prior with inputs := x.prior.inputs ++ (x.action :: x.rest) }.run
+def whole (x : ExampleRun) : Record :=
+  { x.prior with inputs := x.prior.inputs ++ (x.action :: x.rest) }
+
+def result (x : ExampleRun) := x.whole.run
 
 def inDeck (d : CardDef) : CardDef :=
   if d.revision == "starter-preview" then { d with colors := ["a"] } else d
@@ -68,6 +70,17 @@ theorem sound {x : ExampleRun} (h : x.check = true) : x.Valid := by
         | some d =>
           refine ⟨d, rfl, ?_⟩
           simpa only [card, Option.any, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] using identity
+
+theorem Valid.complete_record {x : ExampleRun} (valid : x.Valid) :
+    ∃ u, x.whole.run = .ok u ∧ u.control = .phase .main ∧ WellFormed x.whole.config u := by
+  obtain ⟨s, t, u, prior, _, _, _, st, rest, main, _, _, wf⟩ := valid
+  obtain ⟨start, init, before⟩ := record_spec.mp prior
+  exact ⟨u, record_spec.mpr ⟨start, init, before.append (.cons st rest)⟩, main, wf⟩
+
+theorem Valid.covered_inputs {x : ExampleRun} (valid : x.Valid) :
+    x.whole.CoveredInputs := by
+  obtain ⟨u, ok, _⟩ := valid.complete_record
+  exact Record.covered_inputs ok
 
 private def deploy : ExampleRun :=
   ⟨"N-007", ⟨Integrated.cfg, setup, [.auto, .auto]⟩, .play .first (.summon (id1 7)), []⟩
