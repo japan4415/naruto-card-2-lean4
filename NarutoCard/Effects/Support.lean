@@ -56,8 +56,33 @@ theorem offer_of_payable {e : Edit cfg b} {t : Turn} {w : Window} {s : Support}
     enough ▸ Nat.le_add_left _ _
   simp [offer, time, bound]
 
+def targetExists (e : Edit cfg b) : Targets → Bool
+  | .character allowEX =>
+    ((e.board .first).zones .field ++ (e.board .second).zones .field).any
+      (fun c => allowEX || cfg.isKind c .character)
+  | _ => true
+
+theorem checkTargets_exists {e : Edit cfg b} {w : Window} {a : Reply} {targets : Targets}
+    (ok : (e.checkTargets w a targets).eval = .ok ()) :
+    e.targetExists targets = true := by
+  cases targets <;> try rfl
+  simp only [checkTargets, Plan.need, Bind.bind, Plan.bind] at ok
+  split at ok
+  · next c _ =>
+    rw [Plan.eval] at ok
+    split at ok
+    · next valid =>
+      apply List.any_eq_true.mpr
+      refine ⟨c, List.mem_append.mpr ?_, ?_⟩
+      have mem := valid.2.1
+      · cases own : c.owner <;> rw [own] at mem <;> simp [mem]
+      · simpa only [Bool.or_eq_true] using valid.2.2
+    · contradiction
+  · contradiction
+
 def candidate (e : Edit cfg b) (t : Turn) (w : Window) : Bool :=
-  (e.sources t w.priority).any fun c => ((cfg.card c).bind CardDef.support).any (e.offer t w)
+  (e.sources t w.priority).any fun c => ((cfg.card c).bind CardDef.support).any fun s =>
+    e.offer t w s && e.targetExists s.targets
 
 def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
     Plan (Edit cfg b × Window) := do
@@ -68,12 +93,12 @@ def respond (e : Edit cfg b) (t : Turn) (w : Window) (a : Reply) :
   let _ ← Plan.need (c ∈ e.sources t p) "support source"
   let s ← Plan.printed ((cfg.card c).bind CardDef.support) "support text"
   let _ ← Plan.need (e.offer t w s = true) "support timing or cost"
+  e.checkTargets w a s.targets
   let f ← if c ∈ (e.board p).zones .support then pure e else do
     let _ ← Plan.need (p = t.actor ∧ c ∈ (e.board p).zones .hand) "must be set"
     if ((e.board p).zones .support).length ≥ 5 then
       return ← .question "immediate use with full support area"
     e.setSupport p c
-  e.checkTargets w a s.targets
   let paid ← f.pay p s.cost a.cost
   return (paid, w.after ⟨w.pending.length, a, a.targets.map e.ref, s.ops, false⟩)
 
@@ -90,7 +115,11 @@ theorem respond_candidate {e : Edit cfg b} {t : Turn} {w : Window} {a : Reply}
     · next s data =>
       simp only [Plan.bind, Plan.eval] at h
       split at h <;> try contradiction
-      next eligible => rw [data]; exact eligible
+      next eligible =>
+        simp only [data, Option.any, Bool.and_eq_true]
+        refine ⟨eligible, checkTargets_exists (w := w) (a := a) ?_⟩
+        rw [Plan.eval_bind] at h
+        split at h <;> first | contradiction | assumption
     · contradiction
 
 end NarutoCard.Edit
