@@ -28,3 +28,27 @@ import NarutoCard.Tests.Reveal
 import NarutoCard.Tests.SingleEX
 import NarutoCard.Tests.Inspect
 import NarutoCard.Tests.Witness
+import NarutoCard
+import Lean.Util.CollectAxioms
+import Lean.Elab.Command
+
+open Lean
+
+-- Inspect theorems in every imported project module, including private
+-- declarations and lemmas not used by the main proofs.
+run_cmd do
+  let header := (← getEnv).header
+  let trusted := [``propext, ``Classical.choice, ``Quot.sound]
+  let mut checked : Nat := 0
+  for name in header.moduleNames, data in header.moduleData do
+    if (`NarutoCard).isPrefixOf name then
+      for decl in data.constants do
+        if decl.isAxiom then
+          throwError "unexpected axiom {decl.name} in {name}"
+        if decl.isTheorem then
+          checked := checked + 1
+          for ax in ← collectAxioms decl.name do
+            unless trusted.contains ax do
+              throwError "{name} / {decl.name} depends on {ax}"
+  if checked == 0 then throwError "no project theorems found"
+  logInfo m!"Checked the axiom dependencies of {checked} theorems."
