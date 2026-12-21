@@ -106,4 +106,35 @@ theorem examples_enabled : ∀ x ∈ examples, Scenario.enabled x := by
     implies_true, and_true]
   repeat' first | exact witness rfl | constructor
 
+/-- The individual used by the input, including the deployment slot for
+    a normal summon. A label or an unrelated card in the deck is insufficient. -/
+def Scenario.sources (x : Scenario) : List CardId :=
+  match x.input with
+  | .play p (.main ..) => [(x.cfg.roster p).leader]
+  | .play p (.summon c) => [c, (x.cfg.roster p).summon]
+  | .play _ (.ex c ..) | .play _ (.singleEX c _) => [c]
+  | .play _ (.support a) => [a.card]
+  | _ => []
+
+/-- Only color is normalized by the test deck builder. -/
+def Scenario.usesRegistered (x : Scenario) : Prop :=
+  ∃ d, Cards.lookup x.number = some d ∧
+    ∃ c ∈ x.sources, x.cfg.key c = ⟨x.number, d.revision⟩ ∧
+      x.cfg.card c = some { d with colors := ["a"] }
+
+set_option maxHeartbeats 2000000 in
+theorem examples_use_registered : ∀ x ∈ examples, Scenario.usesRegistered x := by
+  simp only [examples, List.forall_mem_cons, List.not_mem_nil, false_implies,
+    implies_true, and_true]
+  repeat' first
+    | exact ⟨_, rfl, _, .head _, rfl, rfl⟩
+    | exact ⟨_, rfl, _, .tail _ (.head _), rfl, rfl⟩
+    | apply And.intro
+
+theorem registered_enabled {n : CardNo} (h : n ∈ Cards.observed.map Cards.Entry.number) :
+    ∃ x ∈ examples, x.number = n ∧ x.usesRegistered ∧ x.enabled := by
+  rw [← examples_match] at h
+  obtain ⟨x, hx, eq⟩ := List.mem_map.mp h
+  exact ⟨x, hx, eq, examples_use_registered x hx, examples_enabled x hx⟩
+
 end NarutoCard.Fixture
