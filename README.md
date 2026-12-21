@@ -45,9 +45,20 @@ LEAN
 
 `step` は成功時だけ新しい盤面を返す。`illegal` は既知の前提違反、`unresolved` は裁定待ち、`unsupported` は未登録データや未対応の処理を表す。`reachable_progress` は、終局前の到達可能な盤面で、次に選ぶ入力が対応範囲内なら合法な遷移先が存在することを示す。保留中の操作の前提は `pending_ready` で盤面の整合性から導く。対戦や効果の連鎖が必ず終わるとは主張しない。
 
+次のコマンドで、登録番号ごとの入力数と、記録の検証に使った公理を確認できる。自動処理と選択もそれぞれ1入力に数える。
+
+```sh
+lake env lean --stdin <<'LEAN'
+import Tests
+open NarutoCard.Fixture.Paths
+#eval paths.map fun x => (x.number, x.whole.inputs.length)
+#print axioms registered_coverage
+LEAN
+```
+
 ## 公開前の情報を扱う
 
-- 現在は体験会版21番号、スタートデッキのリーダー3番号、登場カードSP-001を登録。[代表局面の定理](NarutoCard/Tests/Witness.lean) `Fixture.registered_step` は各番号について、個体と版を照合した上で、`Covered` と合法な `Step` の存在、遷移前後の整合性を示す。掲載元が画像補完を明記したN-011は保留。印刷値や能力の一部だけを扱うカードもある。
+- 現在は体験会版21番号、スタートデッキのリーダー3番号、登場カードSP-001を登録。[対戦記録の定理](NarutoCard/Tests/RegisteredPaths.lean) `Fixture.Paths.registered_coverage` は各番号について、初期配置から使用と解決まで進む手順の存在と、その記録中の全入力に対する `Covered` を示す。掲載元が画像補完を明記したN-011は保留。印刷値や能力の一部だけを扱うカードもある。
 - [体験会の統合例](NarutoCard/Tests/Integrated.lean)は同番号4枚以内で30枚ずつを仮に配分し、チャクラの番号はテスト用に用意した。キャラクターと手札の上限はモデルに設定していない。公開されていない製品版の準備手順には体験会の値を流用しない。
 - [Rulings](NarutoCard/Model/Catalog.lean) で初回の疾走、倍化と加算、最初の応答者、複数発動の解決順、無効化時の支払いなどを個別に仮定できる。指定が必要になった時点で未指定なら処理を保留する。対戦記録には設定と入力列を一緒に保持する。
 - 対象は対戦記録の整合性。伏せたカードを他のプレイヤーに見せないための通信や表示の制御は含まない。
