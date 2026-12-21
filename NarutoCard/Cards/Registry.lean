@@ -31,6 +31,8 @@ def observed : List Entry := [
   photo "N-002" "秋道チョウジ" "red" n002 1 7 3,
   photo "N-003" "うずまきナルト" "red" n003 4 11 10,
   photo "N-004" "うずまきナルト" "red" wipe 1 5 4,
+  photo "N-005" "ガマブン太" "red"
+    { plain with kind := .ex, singleEX := some (10, .named "自来也") } 3 10 8,
   photo "N-006" "自来也" "red" n006 1 7 4,
   photo "N-007" "波風ミナト" "red" n007 2 8 8,
   photo "N-008" "奈良シカマル" "red" n008 1 6 4,
@@ -46,6 +48,8 @@ def observed : List Entry := [
   photo "N-018" "香燐" "blue" n018 1 4 6,
   photo "N-019" "重吾" "blue" plain 3 7 7,
   photo "N-020" "春野サクラ" "blue" n020 1 6 4,
+  photo "N-022" "マンダ" "blue"
+    { plain with kind := .ex, singleEX := some (0, .reveal) } 3 8 10,
   ⟨"ST01-001", st01001, .starterPreview⟩,
   ⟨"ST02-001", st02001, .starterPreview⟩,
   ⟨"ST03-001", st03001, .starterPreview⟩,

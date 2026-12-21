@@ -25,7 +25,7 @@ def fallback (cfg : Config) (s : GameState) : Input :=
   match s.control with
   | .phase .main => .play s.turn.actor .endMain
   | .window w => .play w.priority .pass
-  | .choose p (.twin _) => .play p (.answer .skip)
+  | .choose p (.twin _) | .choose p (.named _) => .play p (.answer .skip)
   | .choose p (.block _) | .choose p (.conditionalBlock _) => .play p (.answer (.card (cfg.roster p.other).leader))
   | .choose p (.hand _) =>
     .play p (.answer (.card (((s.board p).zones .hand).headD (cfg.roster p).leader)))

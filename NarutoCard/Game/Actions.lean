@@ -8,6 +8,7 @@ inductive Action where
   | recharge
   | main (ability : EffectId) (cost : List CardId) (target : Option CardId)
   | ex (c a b : CardId)
+  | singleEX (c a : CardId)
   | set (c : CardId)
   | support (reply : Reply)
   | attack (src dst : CardId)
@@ -32,6 +33,7 @@ def mainAction (e : Edit cfg b) (t : Turn) (action : Action) : Plan (Edit cfg b 
     return (f, f.onEntry p c)
   | .recharge => return (← e.recharge t, .phase .main)
   | .main id pay target => e.useMain t id pay target
+  | .singleEX c a => e.playSingle t c a
   | .ex c a b' => e.playEX t c a b'
   | .set c => return (← e.setSupport p c, .phase .main)
   | .support a =>

@@ -47,6 +47,10 @@ structure EXCondition where
   onEntry : EntryEffect
   deriving DecidableEq, Repr
 
+inductive SingleEntry where
+  | named (name : String) | reveal
+  deriving DecidableEq, Repr
+
 inductive IdentityRule where
   | number | name
   deriving DecidableEq, Repr
@@ -84,6 +88,7 @@ structure CardDef where
   hasteAt : Option Nat := none
   main : Option Ability := none
   ex : Option EXCondition := none
+  singleEX : Option (Nat × SingleEntry) := none
   printedName : Option String := none
   traits : List String := []
   lockIfRevealed : Option String := none

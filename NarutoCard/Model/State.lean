@@ -13,6 +13,7 @@ inductive Outcome (α : Type) where
 inductive Request where
   | hand (destination : Destination)
   | twin (source : CardId)
+  | named (name : String)
   | block (turnNumber : Nat)
   | conditionalBlock (trait : String)
   deriving DecidableEq, Repr
