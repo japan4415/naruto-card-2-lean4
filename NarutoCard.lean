@@ -16,3 +16,5 @@ import NarutoCard.Game.Edit
 import NarutoCard.Rules.Main
 import NarutoCard.Model.Attack
 import NarutoCard.Rules.Attack
+import NarutoCard.Effects.Power
+import NarutoCard.Cards.Power
