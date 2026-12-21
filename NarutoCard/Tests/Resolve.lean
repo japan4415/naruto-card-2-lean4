@@ -43,9 +43,15 @@ private def hypothesis : Rulings := { newestFirst := some true, spentDestination
   | _ => false
 #guard succeeds (counter { hypothesis with refundNegated := some false }) fun x =>
   (x.1.board .first).zones .field == [id1 7] && (x.1.board .first).info.life == 14 &&
-  (x.1.board .second).chakra.available == 3 && x.2.pending.isEmpty
+  (x.1.board .second).chakra.available == 3 && x.2.pending.isEmpty &&
+  (x.1.board .second).zones .support == [] && (x.1.board .second).zones .trash == [id2 7]
 #guard succeeds (counter { hypothesis with refundNegated := some true }) fun x =>
-  (x.1.board .second).chakra.available == 5
+  (x.1.board .second).chakra.available == 5 &&
+  (x.1.board .second).zones .support == [] && (x.1.board .second).zones .trash == [id2 7]
+
+#guard succeeds (counter { hypothesis with
+    refundNegated := some true, spentDestination := some .exile }) fun x =>
+  (x.1.board .second).zones .exile == [id2 7] && (x.1.board .first).zones .exile == [id1 8]
 
 private def withoutCounter (targets : List CardId) := do
   let e := Edit.begin (counterCfg hypothesis) board
