@@ -31,8 +31,22 @@ structure GameState where
   turn : Turn
   control : Control
 
-/-- The control tag carries its own phase or winner. No independent
-    pending-input slot can survive a transition to a terminal tag. -/
-def WellFormed (cfg : Config) (s : GameState) := Board.OK cfg s.board
+def Attack.aligned (a : Attack) (t : Turn) : Bool :=
+  a.source.id.owner == t.actor && a.target.id.owner == t.actor.other
+
+/-- The tag fixes the phase, pending work and input kind. Only the active
+    player makes a main/entry choice. Priority is independent during cut-ins. -/
+def Control.aligned (t : Turn) : Control → Bool
+  | .choose p _ => p == t.actor
+  | .declared a | .combat a => a.aligned t
+  | .window w => w.attack.all (fun a => a.aligned t) &&
+      (w.attack.isSome || !w.pending.isEmpty) &&
+      decide (w.pending.map Activation.serial).Nodup
+  | .resolving a q => q.attack.all (fun x => x.aligned t) &&
+      decide (a.serial :: q.pending.map Activation.serial).Nodup
+  | .phase _ | .won _ => true
+
+def WellFormed (cfg : Config) (s : GameState) :=
+  Board.OK cfg s.board ∧ s.control.aligned s.turn = true
 
 end NarutoCard
