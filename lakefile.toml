@@ -1,0 +1,12 @@
+name = "naruto-card-2-lean4"
+defaultTargets = ["NarutoCard", "Tests"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "NarutoCard"
+
+[[lean_lib]]
+name = "Tests"
