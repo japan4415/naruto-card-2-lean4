@@ -83,6 +83,7 @@ structure CardDef where
   main : Option Ability := none
   ex : Option EXCondition := none
   printedName : Option String := none
+  traits : List String := []
   support : Option Support := none
   deriving DecidableEq, Repr
 
