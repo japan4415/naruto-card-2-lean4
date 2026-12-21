@@ -47,6 +47,25 @@ def matchesCard (cfg : Config) (src dst : CardId) : Plan Bool := do
     let b' ← Plan.printed ((cfg.card dst).bind CardDef.printedName) "name"
     return a == b'
 
+def onEntry (_e : Edit cfg b) (p : Seat) (c : CardId) : Control :=
+  match (cfg.card c).bind CardDef.lockIfRevealed with
+  | some trait => .choose p (.conditionalBlock trait)
+  | none => .phase .main
+
+def revealTop (e : Edit cfg b) (p : Seat) : Plan (Edit cfg b × CardId) := do
+  let c :: _ := (e.board p).zones .deck | .question "empty deck on reveal"
+  return (e.info p (fun i => { i with reveals := c :: i.reveals }), c)
+
+theorem reveal_keeps_deck {e f : Edit cfg b} {c : CardId} {p : Seat}
+    (h : (e.revealTop p).eval = .ok (f, c)) :
+    (f.board p).zones = (e.board p).zones ∧ ((e.board p).zones .deck).head? = some c := by
+  unfold revealTop at h
+  split at h
+  · next x xs hx =>
+    cases h
+    simp [info, Board.set, hx]
+  · contradiction
+
 def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
     Plan (Edit cfg b) := do
   match r, a with
@@ -54,6 +73,13 @@ def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
   | .block n, .card c =>
     let _ ← Plan.need (e.present c.owner c = true) "leader or character"
     return e.status c fun u => { u with blockedTurn := some n }
+  | .conditionalBlock trait, .card c =>
+    let _ ← Plan.need (e.present c.owner c = true) "leader or character"
+    let (f, top) ← e.revealTop p
+    let d ← Plan.printed (cfg.card top) "revealed card"
+    if trait ∈ d.traits then
+      return f.status c fun u => { u with blockedTurn := some t.next.number }
+    return f
   | .twin _, .skip => return e
   | .twin src, .search z c order =>
     let _ ← Plan.need ((z = .deck ∨ z = .trash) ∧ c ∈ (e.board p).zones z) "search zone"

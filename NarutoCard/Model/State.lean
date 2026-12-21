@@ -14,6 +14,7 @@ inductive Request where
   | hand (destination : Destination)
   | twin (source : CardId)
   | block (turnNumber : Nat)
+  | conditionalBlock (trait : String)
   deriving DecidableEq, Repr
 
 inductive Control where

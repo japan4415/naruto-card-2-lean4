@@ -19,6 +19,7 @@ structure Status where
 structure Info where
   life : Nat
   status : CardId → Status := fun _ => {}
+  reveals : List CardId := []
 
 def Info.modify (i : Info) (c : CardId) (f : Status → Status) : Info :=
   { i with status := fun j => if j = c then f (i.status c) else i.status j }

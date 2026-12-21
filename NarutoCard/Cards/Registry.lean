@@ -37,6 +37,8 @@ def observed : List Entry := [
   photo "N-009" "はたけカカシ" "red" n016 1 7 4,
   photo "N-010" "日向ヒナタ" "red" n010 1 5 5,
   ⟨"N-012", named "うちはサスケ" "blue" n012, .demoOfficial⟩,
+  photo "N-013" "うちはイタチ" "blue"
+    { plain with lockIfRevealed := some "うちは一族" } 2 8 8 ["うちは一族"],
   photo "N-014" "うちはサスケ" "blue" n014 4 10 11 ["うちは一族"],
   photo "N-015" "うちはサスケ" "blue" wipe 1 4 5 ["うちは一族"],
   photo "N-016" "うちはシスイ" "blue" n016 1 5 6 ["うちは一族"],
