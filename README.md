@@ -1,1 +1,55 @@
 # naruto-card-2-lean4
+
+NARUTOカードゲームのルールをLean 4の命題と計算で検証する。対象は2026年12月の体験会と公開カード。**段階1〜8の証明は、ここに記述した規則とカード定義が対象**。製品版の全カードと全裁定の網羅性は未確認。
+
+[ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean)
+
+## 検証する
+
+Leanのバージョンは [lean-toolchain](lean-toolchain) で固定している。ElanとLakeが使える環境で、リポジトリのルートから実行する。
+
+```sh
+lake build
+```
+
+ライブラリと [Tests.lean](Tests.lean) をビルドし、具体例、一般定理、公理への依存を検査する。許可する公理は `propext`、`Classical.choice`、`Quot.sound`。依存検査の件数にはLeanが自動生成した定理も含まれる。
+
+次の例では照合対象のうち未登録の番号が `["N-011"]`、強化後の対キャラクターダメージが `11` となる。
+
+```sh
+lake env lean --stdin <<'LEAN'
+import NarutoCard
+open NarutoCard
+
+#eval Cards.omissions ["N-001", "N-011", "N-022"]
+#eval damage ((Offense.mk 2 8).boost 3) .character
+#print axioms step_sound
+#print axioms reachable_wf
+LEAN
+```
+
+## どこまで証明したか
+
+| 段階 | 主な入口 | 検査する性質 |
+| --- | --- | --- |
+| 1 | [Draws](NarutoCard/Core/Draws.lean) | 先頭から引ける回数と順序、個体の保存 |
+| 2 | [Zones](NarutoCard/Model/Zones.lean) | 指定した個体の移動と置換、無関係な領域の不変性 |
+| 3 | [Chakra](NarutoCard/Rules/Chakra.lean)・[Damage](NarutoCard/Rules/Damage.lean) | 表裏、二重支払いの拒否、DMGとパワーの区別 |
+| 4 | [Deck](NarutoCard/Rules/Deck.lean)・[Init](NarutoCard/Rules/Init.lean)・[Turn](NarutoCard/Rules/Turn.lean) | 構築、配布、引き直し、初期化の存在・同値・整合性、手番交代 |
+| 5 | [Edit](NarutoCard/Game/Edit.lean)・[Main](NarutoCard/Rules/Main.lean)・[Attack](NarutoCard/Rules/Attack.lean) | 登場、回復、攻撃とKOを構成する操作の保存条件 |
+| 6 | [Power](NarutoCard/Effects/Power.lean)・[Leader](NarutoCard/Effects/Leader.lean)・[EX](NarutoCard/Effects/EX.lean) | 強化の期限、使用回数、選択、検索、EX登場 |
+| 7 | [Resolve](NarutoCard/Effects/Resolve.lean)・[Victory](NarutoCard/Rules/Victory.lean)・[Step](NarutoCard/Game/Step.lean) | 応答と解決、勝敗、遷移と拒否の根拠、終局後の停止 |
+| 8 | [Replay](NarutoCard/Game/Replay.lean)・[Progress](NarutoCard/Game/Progress.lean) | 有限記録の双方向の一致、到達可能な盤面の整合性、前提付きの進行可能性 |
+
+[Plan](NarutoCard/Game/Plan.lean) に前提と結論を書く。帰納的な許可・拒否と実行器を同じ規則から導くため、両者の一致を示せても、規則自体の読み違いは検出できない。カード本文との照合と境界例も必要になる。
+
+`step` は成功時だけ新しい盤面を返す。`illegal` は既知の前提違反、`unresolved` は裁定待ち、`unsupported` は未登録データや未対応の処理を表す。`progress` には、終局前であること、保留中の操作の前提が満たされること、次に選ぶ入力が対応範囲内であることが必要。対戦や効果の連鎖が必ず終わるとは主張しない。
+
+## 公開前の情報を扱う
+
+- 現在は体験会版21番号、スタートデッキのリーダー3番号、登場カードSP-001を登録。[代表局面](NarutoCard/Tests/Witness.lean)で登録リストとの一致と、各局面の `Covered` および `Step` の存在を検査する。掲載元が画像補完を明記したN-011は保留。印刷値や能力の一部だけを扱うカードもある。
+- [体験会の統合例](NarutoCard/Tests/Integrated.lean)は同番号4枚以内で30枚ずつを仮に配分し、チャクラの番号はテスト用に用意した。キャラクターと手札の上限はモデルに設定していない。公開されていない製品版の準備手順には体験会の値を流用しない。
+- [Rulings](NarutoCard/Model/Catalog.lean) で初回の疾走、倍化と加算、最初の応答者、複数発動の解決順、無効化時の支払いなどを個別に仮定できる。指定が必要になった時点で未指定なら処理を保留する。対戦記録には設定と入力列を一緒に保持する。
+- 対象は対戦記録の整合性。伏せたカードを他のプレイヤーに見せないための通信や表示の制御は含まない。
+
+新しいカードを加えるときは、調査記録に出典と版を追記し、共通操作と証明を追加してからカードを登録する。代表局面、対象やコストが不適切な例、解決後の状態を検査し、追加モジュールを `NarutoCard.lean` または `Tests.lean` のインポートに含める。公式一覧公開後は番号の差分に加え、全能力と到達可能な入力の対応範囲を再検証する。
