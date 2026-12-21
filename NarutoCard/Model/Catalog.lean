@@ -57,7 +57,7 @@ inductive Timing where
 
 inductive Op where
   | deploy | stop | heal (n : Nat) | lose (n : Nat) | koRested | negate
-  | koAll | koOne | bounce
+  | koAll | koOne | bounce | doublePower
   deriving DecidableEq, Repr
 
 inductive Targets where
@@ -109,6 +109,7 @@ def Edition.deckSize : Edition → Nat
 /-- Additional hypotheses must be explicit in a replay. No unresolved
     interaction is settled by default. See rules-research §6. -/
 structure Rulings where
+  addBeforeDouble : Option Bool := none
   firstHaste : Option Bool := none
   repeatUnmarked : Option Bool := none
   loseDuringEffect : Option Bool := none

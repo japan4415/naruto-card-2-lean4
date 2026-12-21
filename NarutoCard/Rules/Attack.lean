@@ -11,7 +11,12 @@ def present (e : Edit cfg b) (p : Seat) (c : CardId) : Bool :=
 
 def offense (e : Edit cfg b) (c : CardId) : Plan Offense := do
   let printed ← Plan.printed ((cfg.card c).bind CardDef.offense) "attacker stats"
-  return printed.boost (e.read c).bonus
+  let u := e.read c
+  if !u.doubled then return printed.boost u.bonus
+  if u.bonus = 0 then return { printed with power := printed.power * 2 }
+  let first ← Plan.known cfg.rulings.addBeforeDouble "power modifier order"
+  let power := if first then (printed.power + u.bonus) * 2 else printed.power * 2 + u.bonus
+  return { printed with power := power }
 
 def haste (e : Edit cfg b) (c : CardId) : Plan Bool := do
   if (e.read c).muted then return ← .question "muted haste"
@@ -55,10 +60,10 @@ def resolve (e : Edit cfg b) (a : Attack) : Plan (Edit cfg b) := do
     return ← .question "combatant departed"
   if a.usedHaste then
     if !(← e.haste src) then return ← .question "haste lost"
-  let stats ← e.offense src
   if dst = (cfg.roster dst.owner).leader then
+    let stats ← Plan.printed ((cfg.card src).bind CardDef.offense) "attacker DMG"
     return e.info dst.owner fun i => { i with life := i.life - damage stats .leader }
-  e.hit dst (damage stats .character)
+  e.hit dst (damage (← e.offense src) .character)
 
 theorem stopped (e : Edit cfg b) (a : Attack) :
     (e.resolve { a with stopped := true }).eval = .ok e := rfl

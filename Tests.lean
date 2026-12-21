@@ -23,3 +23,4 @@ import NarutoCard.Tests.Replay
 import NarutoCard.Tests.Progress
 import NarutoCard.Tests.Registry
 import NarutoCard.Tests.Targets
+import NarutoCard.Tests.Double

@@ -28,6 +28,7 @@ def plain : CardDef := { revision := "demo-2026-12", kind := .character }
 /-- Partial, December-only observations. Never substitute the summer N-014. -/
 def observed : List Entry := [
   ⟨"N-001", named "うずまきナルト" "red" n001, .demoOfficial⟩,
+  photo "N-002" "秋道チョウジ" "red" n002 1 7 3,
   photo "N-003" "うずまきナルト" "red" n003 4 11 10,
   photo "N-004" "うずまきナルト" "red" wipe 1 5 4,
   photo "N-006" "自来也" "red" n006 1 7 4,
