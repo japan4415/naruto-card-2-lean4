@@ -27,6 +27,13 @@ private def fromHand : Reply := { card := id1 7, cost := [] }
 private def noAbility := Edit.begin (install demo (id1 7) "N-007" n007) board
 private def unlisted := Edit.begin { demo with catalog := fun _ => none } board
 
+private def wrongVersion := Edit.begin
+  { demo with catalog := fun _ => some { n008 with revision := "wrong version" } } board
+
+#guard match (wrongVersion.setSupport .first (id1 7)).eval,
+    (wrongVersion.respond third ownWindow fromHand).eval with
+  | .unsupported _, .unsupported _ => true
+  | _, _ => false
 #guard refused (noAbility.setSupport .first (id1 7))
 #guard refused (noAbility.respond third ownWindow fromHand)
 #guard match (unlisted.setSupport .first (id1 7)).eval,
