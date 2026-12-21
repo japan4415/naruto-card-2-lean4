@@ -15,3 +15,4 @@ import NarutoCard.Tests.Power
 import NarutoCard.Tests.Leader
 import NarutoCard.Tests.EX
 import NarutoCard.Tests.Support
+import NarutoCard.Tests.Resolve

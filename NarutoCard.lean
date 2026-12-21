@@ -25,3 +25,4 @@ import NarutoCard.Cards.EX
 import NarutoCard.Model.Window
 import NarutoCard.Cards.Support
 import NarutoCard.Effects.Support
+import NarutoCard.Effects.Resolve
