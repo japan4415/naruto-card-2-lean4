@@ -1,5 +1,6 @@
 import NarutoCard.Game.Replay
-import NarutoCard.Game.Premises
+import NarutoCard.Game.CombatProgress
+import NarutoCard.Game.SupportProgress
 
 namespace NarutoCard
 
@@ -73,6 +74,27 @@ def PendingReady (cfg : Config) (s : GameState) : Prop :=
   | .choose .. | .resolving .. | .combat .. => (s.actions cfg (fallback cfg s)).Premises
   | _ => True
 
+theorem pending_ready {cfg : Config} {s : GameState} (wf : WellFormed cfg s) :
+    PendingReady cfg s := by
+  unfold PendingReady
+  cases h : s.control with
+  | choose p request => exact choice_premises wf h
+  | combat a =>
+    unfold GameState.actions fallback
+    rw [h]
+    apply (Edit.resolve_premises wf.1 (Edit.begin cfg s.board) a).bind
+    intro; trivial
+  | resolving a q =>
+    unfold GameState.actions fallback
+    rw [h]
+    apply (Edit.resolveSupport_premises wf.1 (Edit.begin cfg s.board) s.turn a q).bind
+    rintro ⟨f, next⟩
+    dsimp only
+    split
+    · split <;> trivial
+    · trivial
+  | _ => trivial
+
 def Playing (s : GameState) : Prop := ∀ p, s.control ≠ .won p
 
 theorem fallback_premises {cfg : Config} {s : GameState} (live : Playing s)
@@ -99,7 +121,7 @@ theorem conclude_premises (cfg : Config) (b : Board) (c : Control) :
   cases c <;> simp [conclude, adjudicate, Plan.Premises] <;>
     repeat' first | split | simp [Plan.Premises]
 
-theorem progress {cfg : Config} {s : GameState} (live : Playing s)
+theorem progress_of_ready {cfg : Config} {s : GameState} (live : Playing s)
     (ready : PendingReady cfg s) (covered : Covered cfg s (fallback cfg s)) :
     ∃ t, Step cfg s (fallback cfg s) t := by
   rcases covered_decides covered with ⟨t, ok⟩ | ⟨reason, bad⟩
@@ -112,11 +134,25 @@ theorem progress {cfg : Config} {s : GameState} (live : Playing s)
       split <;> trivial
     exact False.elim (all.no_reject (illegal_sound bad))
 
+theorem progress {cfg : Config} {s : GameState} (wf : WellFormed cfg s)
+    (live : Playing s) (covered : Covered cfg s (fallback cfg s)) :
+    ∃ t, Step cfg s (fallback cfg s) t :=
+  progress_of_ready live (pending_ready wf) covered
+
 theorem reachable_progress {cfg : Config} {s : GameState} (start : Reachable cfg s)
-    (live : Playing s) (ready : PendingReady cfg s)
-    (covered : Covered cfg s (fallback cfg s)) :
+    (live : Playing s) (covered : Covered cfg s (fallback cfg s)) :
     ∃ i t, Step cfg s i t ∧ WellFormed cfg t := by
-  obtain ⟨t, h⟩ := progress live ready covered
+  obtain ⟨t, h⟩ := progress (reachable_wf start) live covered
   exact ⟨_, t, h, step_preserves (reachable_wf start) h⟩
+
+/-- Coverage for the particular inputs of this strategy suffices.
+    There is no totality assumption about unrelated commands. -/
+def CoversStrategy (cfg : Config) : Prop :=
+  ∀ s, Reachable cfg s → Playing s → Covered cfg s (fallback cfg s)
+
+theorem game_progress {cfg : Config} (coverage : CoversStrategy cfg)
+    {s : GameState} (start : Reachable cfg s) (live : Playing s) :
+    ∃ i t, Step cfg s i t ∧ WellFormed cfg t :=
+  reachable_progress start live (coverage s start live)
 
 end NarutoCard

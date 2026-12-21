@@ -8,7 +8,7 @@ example : Covered demo mainState (fallback demo mainState) := by
   trivial
 
 example : ∃ t, Step demo mainState (fallback demo mainState) t := by
-  apply progress
+  apply progress_of_ready
   · intro p; simp [mainState]
   · trivial
   · intro _; trivial
@@ -46,5 +46,15 @@ private def unknown := { mainState with control := Control.window response }
 example : ¬ Covered demo unknown (fallback demo unknown) := by
   intro h
   exact h rfl
+
+-- Exercise the public progress theorem without assuming PendingReady.
+theorem demo_progress : ∃ s i t, Init demo setup s ∧ Step demo s i t ∧ WellFormed demo t := by
+  let s : GameState := ⟨board, ⟨.first, 0⟩, .phase .refresh⟩
+  have start : Init demo setup s := init_spec.mp rfl
+  have reach : Reachable demo s := ⟨setup, s, [], start, .nil _⟩
+  have live : Playing s := by intro p; simp [s]
+  have covered : Covered demo s (fallback demo s) := by trivial
+  obtain ⟨i, t, st, wf⟩ := reachable_progress reach live covered
+  exact ⟨s, i, t, start, st, wf⟩
 
 end NarutoCard.Fixture
