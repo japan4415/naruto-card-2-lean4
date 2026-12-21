@@ -22,3 +22,6 @@ import NarutoCard.Effects.Leader
 import NarutoCard.Cards.Leaders
 import NarutoCard.Effects.EX
 import NarutoCard.Cards.EX
+import NarutoCard.Model.Window
+import NarutoCard.Cards.Support
+import NarutoCard.Effects.Support
