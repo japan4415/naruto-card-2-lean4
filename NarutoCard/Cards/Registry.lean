@@ -48,6 +48,8 @@ def observed : List Entry := [
   photo "N-018" "香燐" "blue" n018 1 4 6,
   photo "N-019" "重吾" "blue" plain 3 7 7,
   photo "N-020" "春野サクラ" "blue" n020 1 6 4,
+  photo "N-021" "鬼灯水月" "blue"
+    { supportCard ⟨.quick, 1, .none, [.deploy]⟩ with inspectAfterSupport := true } 1 5 5,
   photo "N-022" "マンダ" "blue"
     { plain with kind := .ex, singleEX := some (0, .reveal) } 3 8 10,
   ⟨"ST01-001", st01001, .starterPreview⟩,

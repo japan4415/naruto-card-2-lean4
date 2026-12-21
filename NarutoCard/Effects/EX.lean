@@ -5,6 +5,7 @@ namespace NarutoCard
 inductive Answer where
   | card (id : CardId)
   | skip
+  | place (bottom : Bool)
   | search (src : Zone) (id : CardId) (shuffle : Option (List CardId))
   deriving DecidableEq, Repr
 
@@ -91,9 +92,15 @@ def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
       if loses then return (u, .won p.other)
     return (u, ctrl)
 
+theorem bottom_perm (c : CardId) (xs : List CardId) : (xs ++ [c]).Perm (c :: xs) :=
+  List.perm_append_comm
+
 def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
     Plan (Edit cfg b) := do
   match r, a with
+  | .inspect _, .place bottom =>
+    let c :: xs := (e.board p).zones .deck | .question "empty deck on inspection"
+    if bottom then e.shuffle p (xs ++ [c]) else return e
   | .hand dst, .card c => e.selectHand p dst c
   | .block n, .card c =>
     let _ ← Plan.need (e.present c.owner c = true) "leader or character"
