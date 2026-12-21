@@ -20,3 +20,5 @@ import NarutoCard.Effects.Power
 import NarutoCard.Cards.Power
 import NarutoCard.Effects.Leader
 import NarutoCard.Cards.Leaders
+import NarutoCard.Effects.EX
+import NarutoCard.Cards.EX

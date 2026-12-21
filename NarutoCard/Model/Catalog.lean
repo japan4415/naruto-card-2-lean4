@@ -38,6 +38,19 @@ structure Ability where
   effect : MainEffect
   deriving DecidableEq, Repr
 
+inductive EntryEffect where
+  | twin | block
+  deriving DecidableEq, Repr
+
+structure EXCondition where
+  minimumPower : Nat
+  onEntry : EntryEffect
+  deriving DecidableEq, Repr
+
+inductive IdentityRule where
+  | number | name
+  deriving DecidableEq, Repr
+
 /-- Missing printed values must be resolved before a rule can read them. -/
 structure CardDef where
   revision : String
@@ -49,6 +62,8 @@ structure CardDef where
   recovery : Bool := false
   hasteAt : Option Nat := none
   main : Option Ability := none
+  ex : Option EXCondition := none
+  printedName : Option String := none
   deriving DecidableEq, Repr
 
 structure Roster where
@@ -74,6 +89,8 @@ structure Rulings where
   firstHaste : Option Bool := none
   repeatUnmarked : Option Bool := none
   loseDuringEffect : Option Bool := none
+  sameCard : Option IdentityRule := none
+  shuffleSearch : Option Bool := none
   deriving DecidableEq, Repr
 
 /-- The catalog selects a single revision per number, shared across seats. -/
