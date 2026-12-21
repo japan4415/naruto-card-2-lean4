@@ -12,3 +12,4 @@ import NarutoCard.Tests.Edit
 import NarutoCard.Tests.Main
 import NarutoCard.Tests.Attack
 import NarutoCard.Tests.Power
+import NarutoCard.Tests.Leader
