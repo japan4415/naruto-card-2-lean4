@@ -21,4 +21,19 @@ private def waiting := Control.choose .first (.hand .top)
   | .unresolved "first response" => true
   | _ => false
 
+-- Synthetic timing probe. No printed card in the registry is assigned this trigger.
+private def triggerConfig : Config :=
+  let d := { Cards.n001 with onAttack := some (.boostSelf 3) }
+  let cfg := install (install demo (id1 0) "probe" d) (id2 7) "N-008" Cards.n008
+  { cfg with rulings := { defenderFirst := some true } }
+
+#guard succeeds ((Edit.begin triggerConfig board).setSupport .second (id2 7)) fun e =>
+  succeeds (e.mainAction third (.attack (id1 0) (id2 0))) fun x =>
+    (x.1.read (id1 0)).bonus == 0 &&
+    succeeds (x.1.automatic third x.2) fun y =>
+      y.2 == .window window && (y.1.read (id1 0)).bonus == 3 &&
+      succeeds (y.1.play third y.2 .second .pass) fun z =>
+        (z.1.read (id1 0)).bonus == 3 &&
+        (z.1.finishTurn.read (id1 0)).bonus == 0
+
 end NarutoCard.Fixture

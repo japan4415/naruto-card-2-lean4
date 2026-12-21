@@ -59,8 +59,23 @@ def play (e : Edit cfg b) (t : Turn) (ctrl : Control) (p : Seat) (a : Action) :
     return (f, .window next)
   | _, _ => Plan.deny "wrong action for pending input"
 
+/-- Resolve a declared attack's own trigger exactly once, before priority
+    passes to either player. No observed card currently uses this extension. -/
+def attackEffect (e : Edit cfg b) (a : Attack) : Edit cfg b :=
+  let c := a.source.id
+  match (cfg.card c).bind CardDef.onAttack with
+  | none => e
+  | some (.boostSelf n) => if (e.read c).muted then e else e.addPower c n
+
+theorem attack_boost (e : Edit cfg b) (a : Attack) (n : Nat)
+    (trigger : (cfg.card a.source.id).bind CardDef.onAttack = some (.boostSelf n))
+    (enabled : (e.read a.source.id).muted = false) :
+    (e.attackEffect a).read a.source.id =
+      { e.read a.source.id with bonus := (e.read a.source.id).bonus + n } := by
+  simp [attackEffect, trigger, enabled, (e.boost_only a.source.id n).1]
+
 /-- No response order is needed if no support is available in the
-    represented card pool. No attack triggers are printed in our examples. -/
+    represented card pool. -/
 def openWindow (e : Edit cfg b) (t : Turn) (a : Attack) : Plan Control := do
   let p := t.actor
   if ((e.board p).zones .support).isEmpty &&
@@ -77,7 +92,9 @@ def automatic (e : Edit cfg b) (t : Turn) (ctrl : Control) : Plan (Edit cfg b ×
     let r ← Plan.known cfg.edition.schedule "draw schedule"
     return (← e.draw t.actor (r.drawCount t), .phase .main)
   | .phase .endTurn => return (e.finishTurn, .phase .refresh)
-  | .declared a => return (e, ← e.openWindow t a)
+  | .declared a =>
+    let f := e.attackEffect a
+    return (f, ← f.openWindow t a)
   | .resolving a q =>
     let (f, rest) ← e.resolveSupport t a q
     let c := a.reply.card
