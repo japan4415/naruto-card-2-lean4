@@ -22,4 +22,10 @@ def opening (s : GameState) (p : Seat) :=
   | .illegal _ => true
   | _ => false
 
+private def gap : Config := { demo with
+  catalog := fun n => if n == "T0" then none else demo.catalog n }
+#guard match init gap setup with
+  | .unsupported "missing catalog entry" => true
+  | _ => false
+
 end NarutoCard.Fixture
