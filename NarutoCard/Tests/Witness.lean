@@ -95,7 +95,11 @@ theorem verify_spec (x : Scenario) : verify x = true ↔ WellFormed x.cfg x.stat
   exact ⟨fun ⟨⟨a, b⟩, tag⟩ => ⟨fun | .first => a | .second => b, tag⟩,
     fun ⟨both, tag⟩ => ⟨⟨both .first, both .second⟩, tag⟩⟩
 
-#guard examples.all verify
+set_option maxHeartbeats 2400000 in
+private theorem verified : examples.all verify = true := by decide +kernel
+
+theorem examples_wf {x : Scenario} (h : x ∈ examples) : WellFormed x.cfg x.state :=
+  (verify_spec x).mp (List.all_eq_true.mp verified x h)
 
 theorem examples_match : examples.map Scenario.number = Cards.observed.map Cards.Entry.number :=
   rfl
@@ -136,5 +140,14 @@ theorem registered_enabled {n : CardNo} (h : n ∈ Cards.observed.map Cards.Entr
   rw [← examples_match] at h
   obtain ⟨x, hx, eq⟩ := List.mem_map.mp h
   exact ⟨x, hx, eq, examples_use_registered x hx, examples_enabled x hx⟩
+
+/-- A concrete, well-formed instance for every registered number.
+    No reachability or universal coverage claim about these local fixtures. -/
+theorem registered_step {n : CardNo} (h : n ∈ Cards.observed.map Cards.Entry.number) :
+    ∃ x ∈ examples, x.number = n ∧ x.usesRegistered ∧ WellFormed x.cfg x.state ∧
+      Covered x.cfg x.state x.input ∧ ∃ t, Step x.cfg x.state x.input t ∧ WellFormed x.cfg t := by
+  obtain ⟨x, hx, name, used, covered, t, st⟩ := registered_enabled h
+  have wf := examples_wf hx
+  exact ⟨x, hx, name, used, wf, covered, t, st, step_preserves wf st⟩
 
 end NarutoCard.Fixture
