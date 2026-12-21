@@ -73,5 +73,8 @@ private def deploy : ExampleRun :=
 #guard !({ deploy with prior := { deploy.prior with inputs := [.auto] } } : ExampleRun).check
 #guard !({ deploy with rest := [.play .first .endMain] } : ExampleRun).check
 
+-- Reaching a later main phase would hide an unrelated turn change.
+#guard !({ deploy with rest := [.play .first .endMain, .auto, .auto, .auto] } : ExampleRun).check
+
 end ExampleRun
 end NarutoCard.Fixture
