@@ -6,3 +6,4 @@ import NarutoCard.Rules.Chakra
 import NarutoCard.Rules.Damage
 import NarutoCard.Model.Catalog
 import NarutoCard.Rules.Deck
+import NarutoCard.Rules.Turn
