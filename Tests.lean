@@ -30,6 +30,7 @@ import NarutoCard.Tests.Inspect
 import NarutoCard.Tests.Witness
 import NarutoCard.Tests.Integrated
 import NarutoCard.Tests.ExampleRun
+import NarutoCard.Tests.InitialPaths
 import NarutoCard
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
