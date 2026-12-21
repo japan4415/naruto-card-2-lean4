@@ -8,7 +8,7 @@
 - 遷移前の盤面が整合し、その入力に必要な処理と裁定がそろっている。
 - 合法な遷移先が存在し、遷移後の盤面も整合する。
 
-ここで扱うのは手作業で組んだ局面からの1手。発動後に選択や応答が残る場合もある。局面ごとの解決結果は下表の検査で確認できる。初期配置からの入力列は[体験会の統合例](../NarutoCard/Tests/Integrated.lean)と[対戦記録](../NarutoCard/Tests/Replay.lean)にある。全局面への到達や、各カードの全能力の網羅は未確認。
+ここで扱うのは手作業で組んだ局面からの1手。発動後に選択や応答が残る場合もある。局面ごとの解決結果は下表の検査で確認できる。初期配置からの入力列は[体験会の統合例](../NarutoCard/Tests/Integrated.lean)と[対戦記録](../NarutoCard/Tests/Replay.lean)にある。代表局面のすべてに初期配置から到達できるか、各カードの全能力を網羅したかは未確認。
 
 ## 能力と境界例
 
@@ -38,6 +38,6 @@
 ## 裁定が出たときの照合手順
 
 1. [調査記録](rules-research.md)に発表日、対象版、本文の参照先を追記する。公式の全番号を `Cards.omissions` に渡し、未登録の番号を特定する。同じ番号でも版と本文は別に照合する。
-2. [裁定の設定](../NarutoCard/Model/Catalog.lean)と関連する規則を更新する。例えば山札切れは [`cycle_last` と `select_empty`](../NarutoCard/Effects/Leader.lean)、初回の疾走は [`first_haste`](../NarutoCard/Rules/Attack.lean) から確認できる。サポートの使用後の移動先など、設定だけでは表せない結果には規則を追加する。
+2. [裁定の設定](../NarutoCard/Model/Catalog.lean)と関連する規則を更新する。例えば山札切れは [`cycle_last` と `select_empty`](../NarutoCard/Effects/Leader.lean)、初回の疾走は [`first_haste`](../NarutoCard/Rules/Attack.lean) から確認できる。使用済みサポートの移動先には現在、トラッシュと除外を指定できる。[解決処理](../NarutoCard/Effects/Resolve.lean)で扱えない移動先が公式に示された場合は規則を追加する。
 3. 本文の各能力について、必要な入力と処理、発動できない条件、解決後の状態を対応付ける。代表局面を追加し、`lake build` で定理と具体例を再検査する。
 4. [設計§7](design.md)に従って、対象版で到達しうる状態と該当する全入力について `Covered` を示す。進行用に選んだ入力だけを対象にする [`CoversStrategy`](../NarutoCard/Game/Progress.lean) よりも広い範囲が必要になる。
