@@ -62,3 +62,4 @@ import NarutoCard.Game.CombatCoverage
 import NarutoCard.Game.QueueReady
 import NarutoCard.Game.PassCoverage
 import NarutoCard.Game.Resume
+import NarutoCard.Game.InspectCoverage
