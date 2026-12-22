@@ -344,6 +344,8 @@ function activate(target) {
   }
 }
 const peek=$("#peek")
+// Only faces and our own set supports have a card key on the table.
+const peekable=".card[data-key]"
 let peekSource,peekTimer
 function hidePeek() {
   clearTimeout(peekTimer)
@@ -354,7 +356,7 @@ function hidePeek() {
   }
 }
 function queuePeek(b,hold=false) {
-  if(!b || b===peekSource || (!hold && b.classList.contains("picked"))) return
+  if(!b || b===peekSource || (!hold && b.matches(".face.picked"))) return
   hidePeek()
   peekSource=b
   peekTimer=setTimeout(()=>{
@@ -365,13 +367,13 @@ function queuePeek(b,hold=false) {
   },hold?420:190)
 }
 table.addEventListener("pointerover",e=>{
-  if(!drag && !e.buttons && e.pointerType==="mouse") queuePeek(e.target.closest(".face"))
+  if(!drag && !e.buttons && e.pointerType==="mouse") queuePeek(e.target.closest(peekable))
 })
 table.addEventListener("pointerout",e=>{
   if(!drag && peekSource?.contains(e.target) && !peekSource.contains(e.relatedTarget)) hidePeek()
 })
 table.addEventListener("focusin",e=>{
-  if(!drag && e.target.matches(".face:focus-visible")) queuePeek(e.target)
+  if(!drag && e.target.matches(peekable+":focus-visible")) queuePeek(e.target)
 })
 table.addEventListener("focusout",()=>{if(!drag) hidePeek()})
 document.addEventListener("pointerdown",hidePeek,true)
@@ -391,11 +393,11 @@ function closeZoom() {
   zoom.close()
 }
 function inspectCard(e) {
-  const card=e.target.closest(".card:not(.back,.ghost),.wideRow button")
-  if(card?.classList.contains("face") && (drag?.touch || e.pointerType==="touch")) {
+  if((drag?.touch || e.pointerType==="touch") && e.target.closest(peekable)) {
     e.preventDefault()
     return
   }
+  const card=e.target.closest(".card:not(.back,.ghost),.wideRow button")
   const image=card?.querySelector("img.cardImage:not([hidden])")
   if (!image?.naturalWidth || !frame || zoom.open || drag?.ghost) return
   e.preventDefault()
@@ -433,7 +435,7 @@ table.onpointerdown=e=>{
   for (const anim of b.getAnimations()) anim.cancel()
   drag={b,id:e.pointerId,touch:e.pointerType==="touch",dx:e.clientX-rect.x,dy:e.clientY-rect.y,x:e.clientX,y:e.clientY}
   b.setPointerCapture(e.pointerId)
-  if(drag.touch && b.classList.contains("face")) queuePeek(b,true)
+  if(drag.touch && b.matches(peekable)) queuePeek(b,true)
 }
 table.onpointermove=e=>{
   if(!drag || e.pointerId!==drag.id || drag.inspected) return

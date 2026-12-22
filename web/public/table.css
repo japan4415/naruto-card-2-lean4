@@ -115,7 +115,7 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,26vw,440px);
 #table.opening {padding-bottom:calc(2.5 * var(--unit))}
 #table.opening .hand .face {width:calc(17.7 * var(--unit));height:calc(24 * var(--unit));--value-size:calc(3.3 * var(--unit))}
 #table.opening .hand .no {font-size:calc(2.65 * var(--unit))}
-.face {-webkit-touch-callout:none}
+.card[data-key] {-webkit-touch-callout:none}
 .cardImage {pointer-events:none;object-fit:cover}
 .card .cardImage {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-position:50% 35%}
 .card .no {background:white;color:var(--ink);font-size:calc(1.45 * var(--unit));font-weight:850;padding:calc(.35 * var(--unit));line-height:1.15;border-radius:calc(.25 * var(--unit))}
@@ -160,7 +160,7 @@ aside {padding-top:1rem;min-width:0}
 @media(max-height:700px),(max-width:760px) {
   #peek {width:min(410px,100vw - 24px);font-size:.85rem;padding:10px}
   #peek:not([hidden]) {gap:6px 10px}
-  #peek:has(img) {grid-template-columns:30% minmax(0,1fr)}
+  #peek:has(img:not([hidden])) {grid-template-columns:30% minmax(0,1fr)}
   #peek .cardImage {grid-row:1 / span 4;align-self:center;height:auto}
   #peek .hint,#peek .cardLabels {font-size:.8rem}
   #peek .tags {font-size:.94rem}
