@@ -4,7 +4,11 @@ export async function signal(data, signal) {
   const res=await fetch("/signal",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(data),signal})
   if(res.status===401) throw Object.assign(Error("もう一度パスキーでログインしてください。"),{status:401})
+  if(res.status===409) throw Object.assign(Error(data.op==="create"?"ほかのタブで募集中のロビーがあります。" :
+    data.op==="cancel"?"対戦相手が参加しました。" : "このロビーの募集は終了しました。"),{status:409})
   if(res.status===429) throw Error("接続が集中しています。1分ほど待ってから再試行してください。")
+  if(res.status===403 && data.op==="cancel") return {closed:true}
+  if(res.status===403 && data.op==="enter") throw Error("このロビーの募集は終了しました。")
   if(res.status===403 && data.op==="resume") throw Error("参加時のアカウントと部屋の有効期限を確認してください。")
   if(!res.ok) throw Error(res.status===403?"招待が期限切れか、すでに使用されています。":"接続情報を交換できません。")
   return res.json()
@@ -15,7 +19,7 @@ export async function signal(data, signal) {
 export function link(session, host, callbacks) {
   const controller = new AbortController()
   const {room,secret,iceServers,iceTransportPolicy}=session
-  let socket, reconnect
+  let socket, reconnect, advertising=host && session.listed
   const post=async(op,message)=>{
     if(!session.socket) return signal({room,secret,op,message},controller.signal)
     if(socket?.readyState!==WebSocket.OPEN) throw Error("接続を待っています。")
@@ -83,6 +87,7 @@ export function link(session, host, callbacks) {
       return
     }
     if(host ? m.type!=="ready" : (m.type!=="offer" || m.id!==id))return
+    if(host && !connected) {advertising=false;callbacks.matching?.()}
     if(connected) callbacks.offline()
     closePeer()
     id=m.id
@@ -134,7 +139,7 @@ export function link(session, host, callbacks) {
       heartbeat=setInterval(()=>{
         if (!pong) return ws.close()
         pong=false
-        if(ws.readyState===WebSocket.OPEN) ws.send("ping")
+        if(ws.readyState===WebSocket.OPEN) ws.send(advertising?"waiting":"ping")
       },30000)
       if(!host && !connected && !pc) retry()
     }
@@ -143,6 +148,10 @@ export function link(session, host, callbacks) {
       if(data==="pong"){pong=true;return}
       try {
         const message=JSON.parse(data)
+        if(message.type==="listed" || message.type==="unlisted") {
+          if(advertising) callbacks.published(message.type==="listed")
+          return
+        }
         if(message.type==="host-online") {
           if(!host && !connected) retry()
         } else await negotiate(message)
@@ -154,6 +163,7 @@ export function link(session, host, callbacks) {
       clearInterval(heartbeat)
       if(disposed || ws!==socket)return
       socket=null
+      if(advertising) callbacks.published(false)
       if([4000,4001,1008].includes(event.code)) {
         stop()
         callbacks.offline()

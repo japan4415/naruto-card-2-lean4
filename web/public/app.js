@@ -1,5 +1,6 @@
 import { signal, link } from "./rtc.js"
 import { accounts } from "./account.js"
+import { matching, preferences } from "./matching.js"
 import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards, enlarge, previewCard } from "./draw.js"
 import { clearMotion, feedback, returnCard } from "./feedback.js"
@@ -243,6 +244,7 @@ function reset() {
   $("#wide").close()
   $("#positions").replaceChildren()
   disconnect?.()
+  directory.clear()
   disconnect=undefined
   match?.runtime.close()
   match=undefined
@@ -549,6 +551,7 @@ $("#practice").onclose=()=>{
 }
 const lobby=$("#lobby")
 const locationHash=()=>new URLSearchParams(location.hash.slice(1))
+const directory=matching(room=>initiate(false,room),()=>showLobby())
 const refreshAccount=accounts(()=>{
   if(local) return
   const room=locationHash().get("room")
@@ -559,25 +562,23 @@ const refreshAccount=accounts(()=>{
   $("#invite").value=""
   clearInvite()
   start()
-})
+},renderLobby)
 function clearInvite() {
   history.replaceState(null,"",location.pathname)
   $("#connect").textContent="通信対戦"
-  $("#join").hidden=true
-  $("#hostOptions").hidden=false
-  $("#roomLink").hidden=true
+}
+
+function renderLobby() {
+  const params=locationHash()
+  const view=directory.waiting?"wait":!local?"active":params.has("join")?"invite":params.has("room")?"resume":"find"
+  directory.screen(view)
+  $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
 }
 function showLobby() {
-  const join=locationHash().get("join")
-  const resume=locationHash().get("room")
-  $("#join").hidden=!(join||resume) || (!local && connected)
-  $("#join").textContent=resume?"対戦に復帰する":"対戦に参加する"
-  $("#hostOptions").hidden=!!(join||resume||(!local && !connected))
-  $("#roomLink").hidden=local || !!(join||resume) || connected || !$("#invite").value
-  $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
   $("#lobbyError").textContent=""
   lobby.showModal()
   refreshAccount()
+  renderLobby()
 }
 function waiting() {
   $("#expand").disabled=true
@@ -590,23 +591,22 @@ function waiting() {
   $("#log summary").textContent="対戦履歴"
 }
 
-async function connect(host) {
+async function connect(host,openRoom) {
   if(!globalThis.isSecureContext || !globalThis.RTCPeerConnection) {
     throw Error("HTTPS または localhost で WebRTC 対応ブラウザを使用してください。")
   }
-  const mode=$("#mode").value
-  const hostSeat=Number($("#hostSeat").value)
+  const gameOptions=preferences()
+  const {mode,hostSeat,starter}=gameOptions
   const guestSeat=1-hostSeat
-  const starter=Number($("#starter").value)
   const params=locationHash()
   let session
-  if(host) session=await signal({op:"create"})
+  if(host) session=await signal({op:"create",listing:$("#visibility").value==="public"?gameOptions:undefined})
   else if(params.has("room")){
     const room=params.get("room")
     session=await signal({op:"resume",room,secret:sessionStorage.getItem("seat:"+room)})
   } else {
-    const [room,secret]=params.get("join").split(".")
-    session=await signal({op:"join",room,secret})
+    const [room,secret]=openRoom?[openRoom]:params.get("join").split(".")
+    session=await signal({op:openRoom?"enter":"join",room,secret})
     sessionStorage.setItem("seat:"+room,session.secret)
     history.replaceState(null,"","#room="+room)
   }
@@ -615,14 +615,16 @@ async function connect(host) {
   connected=false
   waiting()
   status("接続待ち")
-  $("#connect").textContent=host?"招待リンク":"接続情報"
   if(host) {
     clearInvite()
-    $("#connect").textContent="招待リンク"
-    $("#hostOptions").hidden=true
-    $("#roomLink").hidden=false
-    $("#invite").value=location.origin+"/#join="+session.room+"."+session.invite
-  } else lobby.close()
+    $("#connect").textContent="対戦ロビー"
+    $("#logout").textContent="待機を終了してログアウト"
+    directory.wait(session,gameOptions)
+    if(!lobby.open) lobby.showModal()
+  } else {
+    $("#connect").textContent="接続情報"
+    lobby.close()
+  }
   let pending, synced=false
   const pendingKey="pending:"+session.room
   const game = host ? new Match(engine(),(seat,f)=>{
@@ -633,6 +635,8 @@ async function connect(host) {
   match=game
   let initializing
   const wire=link(session,host,{
+    matching:directory.pairing,
+    published:directory.published,
     error:message=>{tell(message);$("#lobbyError").textContent=message},
     offline(){
       if(game)game.connected=false
@@ -646,7 +650,7 @@ async function connect(host) {
       render()
     },
     async online(){
-      $("#invite").value=""
+      directory.clear()
       status(host?"通信 ・ ホスト":"通信 ・ ゲスト")
       $("#connect").textContent="通信対戦"
       lobby.close()
@@ -711,17 +715,44 @@ async function connect(host) {
     wire.stop()
   }
 }
-async function initiate(host){
+let joining=false
+async function initiate(host,openRoom){
+  if(joining) return
+  joining=true
+  $("#online").inert=true
   $("#create").disabled=$("#join").disabled=true
   $("#lobbyError").textContent=""
-  try {await connect(host)} catch(e) {
+  try {await connect(host,openRoom)} catch(e) {
     if(e.status===401 || !lobby.open) showLobby()
+    else if(openRoom) directory.refresh()
     $("#lobbyError").textContent=e.message
     tell(e.message)
   }
-  finally {$("#create").disabled=$("#join").disabled=false}
+  finally {
+    joining=false
+    $("#online").inert=false
+    $("#create").disabled=$("#join").disabled=false
+  }
 }
 
+function backToDirectory() {
+  clearInvite()
+  start()
+  $("#lobbyError").textContent=""
+  renderLobby()
+}
+$("#withdraw").onclick=async()=>{
+  $("#withdraw").disabled=true
+  try {
+    await directory.withdraw()
+    if(directory.waiting) backToDirectory()
+  } catch(error) {
+    if(error.status===409) directory.pairing()
+    else if(error.status===401) showLobby()
+    else $("#lobbyError").textContent=error.message
+  } finally {$("#withdraw").disabled=false}
+}
+$("#exitRoom").onclick=backToDirectory
 $("#connect").hidden=false
 $("#connect").onclick=showLobby
 $("#create").onclick=()=>initiate(true)

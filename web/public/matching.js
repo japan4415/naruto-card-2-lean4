@@ -1,0 +1,154 @@
+import {signal} from "./rtc.js"
+
+const $=s=>document.querySelector(s)
+const seat=(game,i)=>(i===0?"紅":"青")+" ・ "+(game.starter===i?"先攻":"後攻")
+const mode=game=>game.mode==="scene"?"カットインの練習":"初手から"
+
+export function preferences() {
+  const scene=$("#mode").value==="scene"
+  return {mode:$("#mode").value,hostSeat:Number($("#hostSeat").value),
+    starter:scene?0:Number($("#starter").value)}
+}
+
+export function matching(enter,expired) {
+  const lobby=$("#lobby"), rooms=$("#rooms"), info=$("#listStatus")
+  let timer, request, previous, hosting
+  function options() {
+    const scene=$("#mode").value==="scene"
+    $("#starter").disabled=scene
+    if(scene) $("#starter").value="0"
+    $("#scope").textContent=$("#visibility").value==="private" ?
+      "招待リンクを渡した相手だけが参加できます。" :
+      $("#signedIn").hidden ? "同じ端末の別タブからロビーに参加できます。" :
+      "ログイン中の人にプレイヤー名と対戦条件を公開します。"
+  }
+  $("#visibility").onchange=$("#mode").onchange=options
+  function render(rows) {
+    const next=JSON.stringify(rows)
+    if(previous===next) return
+    previous=next
+    $("#count").textContent=rows.length+"件"
+    // Keep the same button focused during a refresh if the seat is still free.
+    const focus=document.activeElement?.dataset.room
+    rooms.replaceChildren()
+    if(!rows.length) {
+      const empty=document.createElement("div")
+      empty.className="noRooms"
+      const title=document.createElement("strong")
+      title.textContent="募集中のロビーはありません"
+      empty.append(title,"ロビーを作って相手を待てます。")
+      rooms.append(empty)
+    }
+    for(const row of rows) {
+      const item=document.createElement("div"), name=document.createElement("strong")
+      const details=document.createElement("span"), join=document.createElement("button")
+      item.className="openRoom "+(row.hostSeat===0?"blue":"red")
+      name.textContent=row.name
+      details.textContent=mode(row)+"　あなたは"+seat(row,1-row.hostSeat)
+      join.textContent="参加"
+      join.setAttribute("aria-label",row.name+"のロビーに参加")
+      join.dataset.room=row.room
+      join.onclick=()=>enter(row.room)
+      item.append(name,details,join)
+      rooms.append(item)
+      if(focus===row.room) join.focus({preventScroll:true})
+    }
+  }
+  function stop() {
+    clearTimeout(timer)
+    request?.abort()
+    request=null
+    $("#refresh").disabled=false
+  }
+  function browsing() {
+    return lobby.open && !$("#online").hidden && !$("#finder").hidden && !document.hidden
+  }
+  async function refresh() {
+    if(!browsing() || request) return
+    clearTimeout(timer)
+    request=new AbortController()
+    const {signal:abort}=request
+    $("#refresh").disabled=true
+    try {
+      const rows=await signal({op:"list"},abort)
+      if(abort.aborted) return
+      render(rows)
+      info.textContent="10秒ごとに自動更新"
+    } catch(error) {
+      if(abort.aborted) return
+      if(error.status===401) {expired();return}
+      info.textContent="更新できませんでした。"+error.message
+    } finally {
+      if(!abort.aborted) {
+        request=null
+        $("#refresh").disabled=false
+        if(browsing()) timer=setTimeout(refresh,10000)
+      }
+    }
+  }
+  $("#refresh").onclick=refresh
+  document.addEventListener("visibilitychange",()=>document.hidden ? stop() : refresh())
+  lobby.addEventListener("close",stop)
+
+  function screen(view) {
+    stop()
+    previous=null
+    rooms.replaceChildren()
+    $("#finder").hidden=view!=="find"
+    $("#roomLink").hidden=view!=="wait"
+    $("#join").hidden=view!=="invite" && view!=="resume"
+    $("#join").textContent=view==="resume"?"対戦に復帰する":"対戦に参加する"
+    $("#exitRoom").hidden=view!=="active"
+    $("#matchInfo").hidden=view==="wait"
+    $("#back").textContent=view==="wait"?"待機したまま閉じる":"戻る"
+    $("#lobbyTitle").textContent=view==="find"?"マッチング":view==="wait"?"対戦ロビー":"通信対戦"
+    if(view==="find") {
+      options()
+      $("#count").textContent=""
+      info.textContent="ロビーを確認中…"
+      refresh()
+    }
+  }
+  function wait(session,game) {
+    hosting=session
+    $("#hostName").textContent=$("#accountName").textContent || "あなた"
+    $("#hostInfo").textContent=seat(game,game.hostSeat)
+    $("#guestInfo").textContent=seat(game,1-game.hostSeat)
+    $("#waitDescription").textContent=mode(game)+"　／　"
+    const publication=document.createElement("span")
+    publication.id="publication"
+    publication.textContent=session.listed ? (session.socket?"一覧に掲載中…":"一覧に公開中") : "招待のみ"
+    $("#waitDescription").append(publication)
+    $("#waitTitle").textContent="対戦相手を待っています"
+    $("#vacancy").textContent="空席"
+    $("#inviteTools").hidden=false
+    $("#withdraw").textContent="募集を取り消す"
+    $("#invite").value=location.origin+"/#join="+session.room+"."+session.invite
+    screen("wait")
+    lobby.scrollTop=0
+  }
+  function published(active) {
+    if(hosting?.listed && !$("#inviteTools").hidden)
+      $("#publication").textContent=active?"一覧に公開中":"一覧に未掲載。接続を確認してください"
+  }
+  function pairing() {
+    if(!hosting) return
+    $("#waitTitle").textContent="対戦相手と接続しています"
+    $("#publication").textContent="募集終了"
+    $("#vacancy").textContent="参加中"
+    $("#inviteTools").hidden=true
+    $("#withdraw").textContent="接続を中止"
+  }
+  function clear() {
+    stop()
+    hosting=null
+    $("#hostName").textContent=""
+    $("#invite").value=""
+  }
+  async function withdraw() {
+    if(!hosting || $("#inviteTools").hidden) return
+    const {room,secret}=hosting
+    await signal({op:"cancel",room,secret})
+  }
+  return {screen,wait,pairing,published,clear,refresh,withdraw,get waiting(){return !!hosting}}
+}
