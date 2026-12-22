@@ -56,6 +56,7 @@ function changes(before, v) {
   for (const key of ["self","other"]) {
     const side = v[key], last = before[key]
     const who = key === "self" ? "自分" : "相手"
+    if (side.revealCount > last.revealCount) log.push(who + " 公開 " + side.revealed)
     const life = side.life - last.life
     if (life) log.push(who + (life > 0 ? " 回復 +" + life : " ライフ −" + -life))
     const paid = last.chakra.filter(Boolean).length - side.chakra.filter(Boolean).length
@@ -111,7 +112,12 @@ export class Match {
     while (!this.opening && this.views[0].player === null && this.views[0].winner === null) {
       const next = await this.runtime.call("auto")
       if (next.error) {
-        this.stopped = next.error
+        this.stopped = ({
+          "spent support destination":"使用済みのサポートを置く場所が未確定です。",
+          "refund negated payment":"無効になった発動の支払いを戻すか未確定です。",
+          "power modifier order":"パワーの修正順が未確定です。",
+          "selected character departed":"対象が場を離れた場合の処理が未確定です。",
+        })[next.message] ?? "この局面の自動処理を確定できません。"
         for (const seat of [0,1]) this.send(seat, this.frame(seat))
         break
       }

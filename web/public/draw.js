@@ -39,7 +39,7 @@ function face(c,life) {
   } else if (life != null) {
     b.append(symbol("role","リーダー"),symbol("stat",life),no)
   } else {
-    b.append(no,symbol("power","P"+(c.pow ?? "?")+" / HP"+c.hp))
+    b.append(no,symbol("power","POW "+(c.pow ?? "?")+" / "+c.hp))
   }
   b.title = c.number+"　DMG "+c.dmg+"　POW "+(c.pow ?? "?")+
     (life != null ? "　ライフ "+life : "　HP "+c.hp)+(c.rest ? "　レスト":"")
@@ -59,6 +59,8 @@ function sheet(side, enemy, state) {
     return item
   }
   const field = place(0,1,div("field",...side.field.map(c=>face(c))),6)
+  field.setAttribute("role","group")
+  field.setAttribute("aria-label",(enemy?"相手":"自分")+"のキャラクターエリア")
   if (!enemy) field.dataset.zone = "field"
   const zone = (col,row,item) => place(col,row,div("space",item))
   const label = (name,n) => div("zone",name,...(n == null ? [] : [el("small","",n)]))
@@ -88,7 +90,13 @@ function sheet(side, enemy, state) {
       if (!enemy) item.dataset.key = slot.face.key
       item.setAttribute("aria-label","伏せ札 "+(i+1)+(enemy ? "" : " "+slot.face.number))
     }
-    if (!slot && !enemy) item.dataset.empty=i
+    if (!slot && !enemy) {
+      item.dataset.empty=i
+      if (!state.canSet) {
+        item.setAttribute("role","group")
+        item.setAttribute("aria-label","サポートの空き枠 "+(i+1))
+      }
+    }
     zone(i,2,item)
     const up = side.chakra[i]
     const c = el(!enemy && up ? "button":"div",up ? "card energy" : "card back")
@@ -175,12 +183,13 @@ export function panel(v,state,buttons) {
     }
   }
   if (v.pending.length) children.push(div("hint",...v.pending.toReversed().map(a=>
-    div("",(a.index+1)+"　"+a.number+(a.negated?"　無効":"　解決待ち")))))
+    div("",(a.index+1)+"　"+a.number+(a.negated?"　無効":"　解決待ち")+
+      (a.targets?.length?" → "+a.targets.join("、"):"")+(a.against!=null?" → 発動 "+(a.against+1):"")))))
   if (c) {
     const detail = div("block detail",div("hint",c.key.startsWith("S")?"自分だけに見える伏せ札":"選択中"),
       div("tags "+c.color,c.number),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
       (c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
-    if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect))
+    if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
     if (payment != null) detail.append(div("accent","チャクラ　"+state.cost.length+" / "+payment+" 枚を選択中"))
     children.push(detail)
   }

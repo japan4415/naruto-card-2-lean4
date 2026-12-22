@@ -8,6 +8,7 @@ const tell = message => $("#notice").textContent = message
 const fresh = () => ({source:"",kind:"",cost:[],targets:[]})
 let match, frame, local = true, sending = false, connected = true, ui = fresh(), hand = []
 let sendRemote, disconnect, lastRequest = 0
+const handOrder = [null,null]
 const modes = {main:"メイン",window:"カットイン",choice:"効果の選択",won:"対戦終了"}
 const prompts = {top:"山札の上に戻す手札を選びます",exile:"除外する手札を選びます",
   block:"対象のリーダーかキャラクターを選びます",search:"登場させる札を選びます",inspect:"山札の上の札を確認します"}
@@ -19,6 +20,17 @@ const reasons = {
   "already used":"このターンはすでに使用しました。","chakra":"表のチャクラを必要枚数選んでください。",
   "multiple support resolution order":"複数のサポートの解決順が未確定です。",
   "first attack with haste":"最初のターンの速攻は裁定待ちです。","input":"対象か操作できる席を確認してください。",
+  "first personal turn":"自分の2ターン目から回復できます。",
+  "summon rested":"登場カードが横向きです。次の自分のターンに起きます。",
+  "unmarked repeat":"同じ能力を再び使えるか未確定です。",
+  "already activated":"このカードは発動済みです。",
+  "definition of same card":"同じカードとみなす条件が未確定です。",
+  "shuffle after search":"検索後にシャッフルするか未確定です。",
+  "insufficient power":"EX登場に必要なパワーが足りません。",
+  "own field":"自分の前列から選んでください。",
+  "own character":"自分のキャラクターを選んでください。",
+  "character type":"その札は対象に選べません。",
+  "rested character targets":"横向きのキャラクターを選んでください。",
   "stale":"局面が進みました。現在の盤面から選び直してください。",
 }
 const selected = () => frame && cards(frame.view).find(c=>c.key===ui.source)
@@ -47,8 +59,15 @@ function render() {
   let heading = modes[v.phase] || "処理中"
   let description = mine ? (v.phase==="window"?"あなたが応答できます":"あなたの操作です") : "相手の操作を待っています"
   let hint = ""
+  if (play && !c && v.phase==="window") {
+    const available = v.self.support.find(slot=>slot && !slot.up)
+    if (available) {
+      hint="伏せ札を選び、使うチャクラにチェックを付けます。"
+      add("伏せ札を確認",()=>select(available.face.key),"primary")
+    }
+  }
   if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
-  else if (frame.stopped) { heading="判定を保留"; description="自動処理を停止しました。勝敗は確定していません。" }
+  else if (frame.stopped) { heading="判定を保留"; description=frame.stopped+" 勝敗は確定していません。" }
   else if (frame.opening) {
     heading="初手の確認"
     description=frame.ready?"相手の選択を待っています":"5枚を確認し、全て引き直すかを選びます。"
@@ -102,6 +121,13 @@ function render() {
     }
     if (v.phase==="window") add("パスする",()=>send("pass"))
   }
+  if (c && inHand && !ui.kind && !v.choice && hand.length > 1) {
+    add("手札の左端へ",()=>{
+      hand=[c,...hand.filter(other=>other.key!==c.key)]
+      handOrder[v.self.seat]=hand.map(card=>card.number)
+      cancel()
+    },"quiet")
+  }
   if (c) add("選択を取り消す",cancel,"quiet")
   const state = {...ui,selected:c,canSet,canSummon,heading,description,hint,ready,payment:payment(c),hand}
   draw(v,state)
@@ -118,12 +144,36 @@ function render() {
 function receive(next) {
   if (frame?.matchId===next.matchId && next.seq<frame.seq) return
   release()
+  const previous = frame
   frame=next
   ui=fresh()
-  hand=[...next.view.self.hand]
+  const self=next.view.self
+  const remaining=[...self.hand]
+  hand=[]
+  if(previous?.opening && !next.opening) handOrder.fill(null)
+  for(const number of handOrder[self.seat] || []) {
+    const i=remaining.findIndex(c=>c.number===number)
+    if(i>=0) hand.push(...remaining.splice(i,1))
+  }
+  hand.push(...remaining)
+  if(handOrder[self.seat]) handOrder[self.seat]=hand.map(c=>c.number)
   tell("")
   if (local) status("練習 ・ "+(next.view.self.seat ? "青":"紅")+"の席")
   render()
+  if(previous && previous.view.self.seat===self.seat && previous.seq!==next.seq &&
+     !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const side of ["other","self"]) {
+      const old=previous.view[side], now=next.view[side]
+      const grid=document.querySelectorAll(".sheet")[side==="other"?0:1]
+      const land = node=>node?.animate([{transform:"translateY(-5px) scale(1.06)"},{transform:"none"}],{duration:160})
+      if(old.field.length < now.field.length) land(grid.querySelector(".field .card"))
+      if(old.life!==now.life) land(grid.querySelector(".stat"))
+      now.chakra.forEach((up,i)=>{
+        if(up!==old.chakra[i])grid.querySelector(".col"+i+".row3 .card")?.animate(
+          [{transform:"rotateY(90deg)"},{transform:"rotateY(0deg)"}],{duration:175})
+      })
+    }
+  }
 }
 
 function localFrame(seat,f) {
@@ -136,6 +186,7 @@ function reset() {
   match?.runtime.close()
   match=undefined
   frame=null
+  handOrder.fill(null)
   lastRequest=0
   sending=false
   connected=true
@@ -258,6 +309,7 @@ table.onpointerup=e=>{
   if(key?.startsWith("H") && source.startsWith("H")){
     const from=hand.findIndex(c=>c.key===source), to=hand.findIndex(c=>c.key===key)
     hand.splice(to,0,...hand.splice(from,1))
+    handOrder[frame.view.self.seat]=hand.map(c=>c.number)
     cancel()
     return
   }

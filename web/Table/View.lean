@@ -89,7 +89,8 @@ def sideView (t : TableState) (viewer p : Seat) : Json :=
     ("chakra", toJson (s.chakra.slots.map (fun c => !s.chakra.spent.contains c))),
     ("field", toJson ((s.zones .field).map field)), ("support", toJson row),
     ("count", toJson (s.zones .hand).length), ("hand", toJson hand),
-    ("deck", toJson (s.zones .deck).length), ("trash", toJson (s.zones .trash).length),
+    ("revealed", toJson (s.info.reveals.head?.map Practice.number)),
+    ("revealCount", toJson s.info.reveals.length), ("deck", toJson (s.zones .deck).length), ("trash", toJson (s.zones .trash).length),
     ("exile", toJson (s.zones .exile).length)]
 
 def phase : Control → String
@@ -115,7 +116,8 @@ def view (t : TableState) (p : Seat) (events : List Event := []) : Json :=
   let winner := match g.control with | .won w => some (seat w) | _ => none
   let pending := g.control.activations.map fun a =>
     Json.mkObj [("index", toJson a.serial), ("seat", toJson (seat a.reply.card.owner)),
-      ("number", .str (Practice.number a.reply.card)), ("negated", toJson a.negated)]
+      ("number", .str (Practice.number a.reply.card)), ("negated", toJson a.negated),
+      ("targets", toJson (a.reply.targets.map Practice.number)), ("against", toJson a.reply.against)]
   Json.mkObj [("seq", toJson t.seq), ("turn", toJson g.turn.number),
     ("actor", toJson (seat g.turn.actor)), ("player", toJson ((g.control.player g.turn).map seat)),
     ("phase", .str (phase g.control)), ("winner", toJson winner),
