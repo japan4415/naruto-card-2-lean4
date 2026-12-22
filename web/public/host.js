@@ -1,0 +1,169 @@
+// One host owns the two private views. Only frame(seat) crosses a channel.
+export const version = "table/1:demo-2026-12:fixture/1:defender-first"
+const failure = (message, error = "illegal") => ({ error, message })
+const index = n => Number.isSafeInteger(n) && n >= 0
+const ref = key => typeof key === "string" && /^(x?[LF]|[HS])\d{0,2}$/.test(key)
+const kinds = ["keep","redraw","summon","set","main","attack","support","pass","recharge",
+  "end","ex","skip","card","top","bottom","search"]
+
+export function normalize(a) {
+  if (!a || !kinds.includes(a.kind)) return null
+  const { kind, source = "", cost = [], targets = [], slot = null, index: serial = null } = a
+  if ((source !== "" && !ref(source)) ||
+      !Array.isArray(cost) || cost.length > 5 || !cost.every(i => index(i) && i < 5) ||
+      !Array.isArray(targets) || targets.length > 2 || !targets.every(ref) ||
+      !(slot === null || (index(slot) && slot < 5)) ||
+      !(serial === null || (index(serial) && serial < 60))) return null
+  return { kind, source, cost, targets, slot, index: serial }
+}
+
+function order() {
+  const cards = Array.from({length:30}, (_,i) => i)
+  const word = new Uint32Array(1)
+  for (let n = cards.length; n > 1; n--) {
+    do { crypto.getRandomValues(word) } while (word[0] >= 2**32 - 2**32 % n)
+    const j = word[0] % n
+    ;[cards[n-1],cards[j]] = [cards[j],cards[n-1]]
+  }
+  return cards
+}
+
+export function engine() {
+  const worker = new Worker(new URL("./worker.js", import.meta.url), {type:"module"})
+  return {
+    // Match serializes calls, including automatic steps.
+    call(command) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error("判定が応答しません")), 30000)
+        worker.onerror = event => { clearTimeout(timer); reject(Error(event.message)) }
+        worker.onmessage = ({data}) => {
+          clearTimeout(timer)
+          try {
+            if (data.error) throw Error(data.error)
+            resolve(JSON.parse(data.result))
+          } catch (error) { reject(error) }
+        }
+        worker.postMessage(command)
+      })
+    },
+    close() { worker.terminate() },
+  }
+}
+
+function changes(before, v) {
+  const log = [...v.events]
+  if (!before) return log
+  for (const key of ["self","other"]) {
+    const side = v[key], last = before[key]
+    const who = key === "self" ? "自分" : "相手"
+    const life = side.life - last.life
+    if (life) log.push(who + (life > 0 ? " 回復 +" + life : " ライフ −" + -life))
+    const paid = last.chakra.filter(Boolean).length - side.chakra.filter(Boolean).length
+    if (paid) log.push(who + (paid > 0 ? " 支払い " + paid : " チャクラ回復"))
+    if (side.field.length > last.field.length) log.push(who + " 登場")
+    if (side.deck < last.deck && before.phase === "draw") log.push(who + " ドロー " + (last.deck-side.deck))
+  }
+  if (v.pending.length > before.pending.length) log.push(v.pending[0].number + " 発動")
+  if (v.turn !== before.turn) log.push("ターン " + v.turn)
+  return log
+}
+
+export class Match {
+  id = crypto.randomUUID()
+  history = [[], []]
+  decisions = [null, null]
+  receipts = [new Map(), new Map()]
+  tail = Promise.resolve()
+  connected = true
+
+  constructor(runtime, send) {
+    this.runtime = runtime
+    this.send = send
+  }
+
+  async open(mode, starter = 0) {
+    this.opening = mode === "deal"
+    this.setup = {starter, first:{initial:order()}, second:{initial:order()}}
+    const cmd = this.opening ? JSON.stringify(this.setup) : mode === "scene" ? "scene" : "open"
+    const initial = await this.runtime.call(cmd)
+    if (initial.error) throw Error(initial.message)
+    this.publish(initial)
+    await this.automatic()
+  }
+
+  frame(seat) {
+    const view = this.views[seat]
+    return { type:"frame", matchId:this.id, seq:view.seq, view, history:this.history[seat],
+      opening:this.opening, ready:this.decisions[seat] !== null, stopped:this.stopped ?? null }
+  }
+
+  publish({views}) {
+    for (const seat of [0,1]) {
+      const v = views[seat]
+      const logs = changes(this.views?.[seat], v).map(text => ({seq:v.seq,text}))
+      this.history[seat] = this.history[seat].concat(logs).slice(-20)
+    }
+    this.views = views
+    for (const seat of [0,1]) this.send(seat, this.frame(seat))
+  }
+
+  async automatic() {
+    while (!this.opening && this.views[0].player === null && this.views[0].winner === null) {
+      const next = await this.runtime.call("auto")
+      if (next.error) {
+        this.stopped = next.error
+        for (const seat of [0,1]) this.send(seat, this.frame(seat))
+        break
+      }
+      this.publish(next)
+    }
+  }
+
+  submit(seat, request) {
+    const task = this.tail.then(() => this.accept(seat, request))
+    this.tail = task.catch(() => { this.connected = false })
+    return task
+  }
+
+  async accept(seat, request) {
+    if (!this.connected || !this.views || request?.matchId !== this.id ||
+        !index(request.requestId) || !index(request.baseSeq)) return failure("session")
+    const action = normalize(request.action)
+    if (!action) return failure("input")
+    const key = JSON.stringify([request.baseSeq, action])
+    const receipts = this.receipts[seat]
+    const seen = receipts.get(request.requestId)
+    if (seen) return seen.key === key ? seen.result : failure("duplicate")
+    if (request.requestId <= (this.lastId?.[seat] ?? -1)) return failure("stale")
+    const result = await this.play(seat, request.baseSeq, action)
+    receipts.set(request.requestId, {key,result})
+    this.lastId ??= [-1,-1]
+    this.lastId[seat] = request.requestId
+    if (receipts.size > 128) receipts.delete(receipts.keys().next().value)
+    return result
+  }
+
+  async play(seat, baseSeq, action) {
+    if (this.stopped || this.views[seat].seq !== baseSeq) return failure("stale")
+    if (this.opening) {
+      if (!["keep","redraw"].includes(action.kind) || this.decisions[seat] !== null) return failure("input")
+      this.decisions[seat] = action.kind
+      if (action.kind === "redraw") this.setup[seat ? "second" : "first"].redraw = order()
+      if (this.decisions.includes(null)) {
+        this.send(seat, this.frame(seat))
+        return {ok:true}
+      }
+      const initial = await this.runtime.call(JSON.stringify(this.setup))
+      if (initial.error) throw Error(initial.message)
+      this.opening = false
+      this.publish(initial)
+    } else {
+      if (this.views[seat].player !== seat) return failure("input")
+      const reply = await this.runtime.call(JSON.stringify({seat, action}))
+      if (reply.error) return reply
+      this.publish(reply)
+    }
+    await this.automatic()
+    return {ok:true}
+  }
+}
