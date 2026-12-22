@@ -16,7 +16,7 @@ async function add(name) {
 
 // Only the current Lean runtime and program, never old builds, audit traces or test pages.
 for(const file of ["index.html","table.css","app.js","host.js","guide.js","draw.js",
-  "card-images.js","landscapes.svg","feedback.js","rtc.js","worker.js"]) await add(file)
+  "card-images.js","feedback.js","rtc.js","worker.js"]) await add(file)
 const config=JSON.parse(await add("engine/app.json"))
 for (const key of ["runtime","program"]) {
   const bundle=config[key]

@@ -14,6 +14,7 @@ iframe{width:390px;height:844px;max-width:100%;border:0}
 <pre role="status">通信の検査では練習用の部屋を作り、ゲストを再読み込みします。</pre>
 <div id="views"></div>
 <script type="module">
+import {imageURL} from "./card-images.js"
 const report=document.querySelector("pre")
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const check=(value,why)=>{if (!value) throw Error(why)}
@@ -41,6 +42,7 @@ async function open(url="/") {
   return f
 }
 const card=(f,key)=>q(f,'#table [data-key="'+key+'"]')
+const faceNumber=b=>b.classList.contains("summon")?"SP-001":b.querySelector(".no")?.textContent
 async function checkImages(f) {
   const faces=[...f.contentDocument.querySelectorAll("#table .card")].filter(b=>
     b.classList.contains("summon") || b.querySelector(".no"))
@@ -49,6 +51,10 @@ async function checkImages(f) {
     return img?.naturalWidth && !img.hidden && img.alt==="" &&
       img.referrerPolicy==="no-referrer" && !img.draggable
   }),"表向きの札の画像")
+  for(const b of faces) {
+    const url=imageURL(faceNumber(b))
+    check(url && b.querySelector("img").src===url,"表向きの札と画像URLの対応")
+  }
   check(!q(f,".back img,.energy img"),"裏向きの札に画像がある")
   return faces.map(b=>b.querySelector("img"))
 }
@@ -63,7 +69,16 @@ async function solo() {
   await until(()=>ready(f,"伏せ札を確認"),"練習開始")
   check(q(f,"#audio").ariaPressed==="false","音の初期値")
   const original=await checkImages(f)
-  check(original.length===11 && new Set(original.map(img=>img.src)).size<original.length,"同じ絵柄の複数枚")
+  check(original.length===11 && new Set(original.map(img=>img.src)).size===10 &&
+    original.every(img=>img.src.startsWith("https://torecadesk.com/wp-content/uploads/")),
+    "表向きの札の画像URL")
+  check([...f.contentDocument.querySelectorAll("#table .summon")].every(b=>b.textContent.includes("SP-001")),
+    "登場カードの番号")
+  const restedSummon=q(f,"#table .summon.rest"), summonBox=restedSummon.getBoundingClientRect()
+  check([...restedSummon.children].filter(c=>c.tagName!=="IMG").every(c=>{
+    const box=c.getBoundingClientRect()
+    return box.top>=summonBox.top-.5 && box.bottom<=summonBox.bottom+.5
+  }),"レストの登場カードの文字")
   // Fit two double-digit stats inside the band in both orientations.
   const sample=card(f,"xF0").cloneNode(true)
   sample.removeAttribute("data-key")
@@ -107,6 +122,9 @@ async function solo() {
   card(f,"H2").click()
   click(f,"#expand")
   const large=[...f.contentDocument.querySelectorAll("#positions button")]
+  const handImage=card(f,"H2").querySelector("img")
+  check(handImage && [...f.contentDocument.querySelectorAll("#positions img")]
+    .some(img=>img.src===handImage.src),"拡大した札と手札の画像")
   check(q(f,"#positions img") && !large.some(b=>b.textContent.includes("セット") && b.querySelector("img")),
     "拡大したカードと置き場の区別")
   check(large.length && large.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44),"操作領域")
@@ -161,6 +179,7 @@ async function solo() {
   check(a===b && !a.includes("N-018") && !a.includes("N-015"),"非公開の札が判別可能")
   // Fail an actual image decode, then force a redraw within the retry delay.
   const hand=card(f,"H0"), number=hand.querySelector(".no").textContent
+  const stats=hand.querySelector(".art").innerText
   const url=hand.querySelector("img").src
   const failed=[...f.contentDocument.querySelectorAll("#table img")].filter(img=>img.src===url)
   for(const img of failed) img.src="data:,"
@@ -168,6 +187,7 @@ async function solo() {
   hand.click()
   check(!card(f,"H0").querySelector("img"),"画像エラー直後の再取得")
   check(card(f,"H0").innerText.includes(number),"画像エラー時のカード番号")
+  check(card(f,"H0").querySelector(".art").innerText===stats,"画像エラー時の数値")
   check(ready(f,"選択を取り消す"),"画像エラー時の選択操作")
   return "伏せ札の種類によらず先攻の表示が一致。画像の再利用と取得失敗後の操作を確認"
 }

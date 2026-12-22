@@ -2,7 +2,7 @@
 
 NARUTOカードゲームのルールをLean 4の命題と計算で検証する。対象は2026年12月の体験会と公開カード。**段階1〜8の証明は、ここに記述した規則とカード定義が対象**。製品版の全カードと全裁定の網羅性は未確認。
 
-[ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [設計と実装の照合結果](docs/design-review.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [カードごとの検証範囲](docs/coverage.md) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean) · [ブラウザ対戦の設計と画面案](docs/playmat-ui-design.md)
+[ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [設計と実装の照合結果](docs/design-review.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [カードごとの検証範囲](docs/coverage.md) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean) · [ブラウザ対戦の設計と画面案](docs/playmat-ui-design.md) · [カード画像の出典と確認](docs/card-images.md)
 
 ## ブラウザで遊ぶ
 
