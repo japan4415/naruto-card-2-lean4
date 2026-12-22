@@ -1,5 +1,5 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/5:demo-2026-12:fixture/1:defender-first"
+export const version = "table/6:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
 const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
@@ -135,15 +135,19 @@ export class Match {
   }
 
   async automatic() {
-    while (!this.opening && this.views[0].player === null && this.views[0].winner === null) {
+    while (!this.stopped && !this.opening && this.views[0].player === null && this.views[0].winner === null) {
       const next = await this.runtime.call("auto")
       if (next.error) {
-        this.stopped = ({
+        const message = ({
+          "deck exhaustion during draw":"ドローに必要な枚数が足りません。",
+          "empty deck on inspection":"確認する札が山札にありません。",
+          "empty deck on reveal":"公開する札が山札にありません。",
           "spent support destination":"使用済みのサポートを置く場所が未確定です。",
           "refund negated payment":"無効になった発動の支払いを戻すか未確定です。",
           "power modifier order":"パワーの修正順が未確定です。",
           "selected character departed":"対象が場を離れた場合の処理が未確定です。",
         })[next.message] ?? "この局面の自動処理を確定できません。"
+        this.stopped={kind:next.error,message}
         for (const seat of [0,1]) this.notify(seat)
         break
       }

@@ -82,3 +82,28 @@ test("old receipts remain idempotent even after repeated rejected actions",async
   assert.deepEqual(await game.submit(0,first),{ok:true})
   assert.equal(calls.length,2)
 })
+
+test("automatic halts retain the last frame, history and reason without exposing internal errors", async()=>{
+  for(const error of ["unresolved","unsupported","illegal"]) {
+    const {game,ask,calls}=fixture()
+    await game.open("ordered")
+    game.runtime.call=async cmd=>{
+      calls.push(cmd)
+      if(cmd==="auto") return {error,message:"private detail"}
+      const v={...frame(1),winner:null,player:null}
+      return {views:[v,v]}
+    }
+    assert.deepEqual(await game.submit(0,ask({kind:"end"})),{ok:true})
+    for (const seat of [0,1]) {
+      const f=game.snapshot(seat).frame
+      assert.equal(f.stopped.kind,error)
+      assert.equal(JSON.stringify(f).includes("private detail"),false)
+      assert.equal(f.seq,1)
+      assert.equal(f.history.length,1)
+      assert.equal(f.view.winner,null)
+    }
+    assert.equal((await game.submit(0,ask({kind:"pass"},2,1))).error,"illegal")
+    await game.automatic()
+    assert.equal(calls.filter(x=>x==="auto").length,1)
+  }
+})

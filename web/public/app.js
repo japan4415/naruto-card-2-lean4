@@ -24,6 +24,10 @@ const reasons = {
   "multiple support resolution order":"複数のサポートの解決順が未確定です。",
   "attack prohibited":"このターンは攻撃を封じられています。",
   "first attack with haste":"最初のターンの速攻は裁定待ちです。","input":"対象か操作できる席を確認してください。",
+  "immediate use with full support area":"サポートが5枚あるときの即時発動は裁定待ちです。",
+  "empty deck on reveal":"公開する札が山札にありません。",
+  "empty deck on inspection":"確認する札が山札にありません。",
+  "deck exhaustion during draw":"ドローに必要な枚数が足りません。",
   "first personal turn":"自分の2ターン目から回復できます。",
   "summon rested":"登場カードが横向きです。次の自分のターンに起きます。",
   "unmarked repeat":"同じ能力を再び使えるか未確定です。",
@@ -75,7 +79,10 @@ function render() {
     }
   }
   if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
-  else if (frame.stopped) { heading="判定を保留"; description=frame.stopped+" 勝敗は確定していません。" }
+  else if (frame.stopped) {
+    heading=({unresolved:"裁定待ち",unsupported:"未対応",illegal:"自動処理を停止"})[frame.stopped.kind]
+    description=frame.stopped.message+" 勝敗は確定していません。"
+  }
   else if (frame.opening) {
     heading="初手の確認"
     description=frame.ready?"相手の選択を待っています":"5枚を確認し、全て引き直すかを選びます。"
