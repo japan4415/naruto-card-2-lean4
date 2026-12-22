@@ -3,6 +3,7 @@ import {version} from "./host.js"
 export async function signal(data, signal) {
   const res=await fetch("/signal",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(data),signal})
+  if(res.status===429) throw Error("接続が集中しています。1分ほど待ってから再試行してください。")
   if(!res.ok) throw Error(res.status===403?"招待が期限切れか、すでに使用されています。":"接続情報を交換できません。")
   return res.json()
 }
@@ -12,7 +13,12 @@ export async function signal(data, signal) {
 export function link(session, host, callbacks) {
   const controller = new AbortController()
   const {room,secret,iceServers,iceTransportPolicy}=session
-  const post=(op,message)=>signal({room,secret,op,message},controller.signal)
+  let socket, reconnect
+  const post=async(op,message)=>{
+    if(!session.socket) return signal({room,secret,op,message},controller.signal)
+    if(socket?.readyState!==WebSocket.OPEN) throw Error("接続を待っています。")
+    socket.send(JSON.stringify(message))
+  }
   let pc, channel, id, timer, connected=false, disposed=false
   function closePeer() {
     clearTimeout(timer)
@@ -35,6 +41,7 @@ export function link(session, host, callbacks) {
   }
   async function retry() {
     if (disposed || host) return
+    if (session.socket && socket?.readyState!==WebSocket.OPEN) return
     closePeer()
     id=crypto.randomUUID()
     timer=setTimeout(lost,28000)
@@ -77,7 +84,7 @@ export function link(session, host, callbacks) {
     if(connected) callbacks.offline()
     closePeer()
     id=m.id
-    const peer=new RTCPeerConnection({iceServers,iceTransportPolicy})
+    const peer=new RTCPeerConnection({iceServers:session.socket?m.iceServers:iceServers,iceTransportPolicy})
     pc=peer
     timer=setTimeout(lost,25000)
     peer.onconnectionstatechange=()=>{
@@ -114,8 +121,58 @@ export function link(session, host, callbacks) {
       }
     }
   }
-  function stop(){ disposed=true;controller.abort();closePeer() }
-  listen()
-  if(!host)retry()
+  function connectSocket() {
+    if(disposed)return
+    const url=new URL("/signal/"+room,location.origin)
+    url.protocol=location.protocol==="https:"?"wss:":"ws:"
+    const ws=new WebSocket(url,["table",secret])
+    socket=ws
+    let heartbeat, pong=true
+    ws.onopen=()=>{
+      heartbeat=setInterval(()=>{
+        if (!pong) return ws.close()
+        pong=false
+        if(ws.readyState===WebSocket.OPEN) ws.send("ping")
+      },30000)
+      if(!host && !connected && !pc) retry()
+    }
+    ws.onmessage=async({data})=>{
+      if(disposed || ws!==socket)return
+      if(data==="pong"){pong=true;return}
+      try {
+        const message=JSON.parse(data)
+        if(message.type==="host-online") {
+          if(!host && !connected) retry()
+        } else await negotiate(message)
+      } catch {
+        if(ws===socket && !connected) lost()
+      }
+    }
+    ws.onclose=event=>{
+      clearInterval(heartbeat)
+      if(disposed || ws!==socket)return
+      socket=null
+      if([4000,4001,1008].includes(event.code)) {
+        stop()
+        callbacks.offline()
+        callbacks.error(event.code===4001?"別の接続でこの席に復帰しました。":"接続期限が切れました。新しい部屋を作成してください。")
+        return
+      }
+      if(!connected) callbacks.error("接続情報を再取得しています。")
+      reconnect=setTimeout(connectSocket,2500)
+    }
+  }
+  function stop(){
+    disposed=true
+    clearTimeout(reconnect)
+    controller.abort()
+    socket?.close()
+    closePeer()
+  }
+  if(session.socket) connectSocket()
+  else {
+    listen()
+    if(!host)retry()
+  }
   return {write,stop}
 }
