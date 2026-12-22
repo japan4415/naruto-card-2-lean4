@@ -64,6 +64,20 @@ async function solo() {
   check(q(f,"#audio").ariaPressed==="false","音の初期値")
   const original=await checkImages(f)
   check(original.length===11 && new Set(original.map(img=>img.src)).size<original.length,"同じ絵柄の複数枚")
+  // Fit two double-digit stats inside the band in both orientations.
+  const sample=card(f,"xF0").cloneNode(true)
+  sample.removeAttribute("data-key")
+  sample.style.visibility="hidden"
+  sample.style.position="absolute"
+  card(f,"xF0").parentNode.append(sample)
+  const power=sample.querySelector(".power"), range=f.contentDocument.createRange()
+  power.lastChild.textContent=" 19/18"
+  range.selectNodeContents(power)
+  for(const rest of [true,false]) {
+    sample.classList.toggle("rest",rest)
+    check(range.getBoundingClientRect().width<=power.getBoundingClientRect().width,"POWとHPの表示幅")
+  }
+  sample.remove()
   click(f,"伏せ札を確認")
   check(original.every(img=>img.isConnected),"選択時に画像を読み直した")
   check(!card(f,"S0").querySelector("img"),"伏せ札の確認時に画像が見える")
