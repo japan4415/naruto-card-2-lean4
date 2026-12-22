@@ -29,7 +29,7 @@ const retryAfter = new Map()
 function illustrate(parent,number,images) {
   const url = imageURL(number)
   if (!url) return
-  let img = images.get(url)?.pop()
+  let img = images?.get(url)?.pop()
   if (!img) {
     if (retryAfter.get(url) > performance.now()) return
     img = el("img","cardImage")
@@ -50,6 +50,7 @@ function illustrate(parent,number,images) {
   }
   img.dataset.number = number
   parent.prepend(img)
+  return img
 }
 
 const symbol = (cls,text) => el("span",cls,text)
@@ -297,14 +298,23 @@ function cardText(v,c) {
   return parts
 }
 
-// Only a face already visible to this seat can open a temporary preview.
+const privateLabel="自分だけに見える伏せ札"
+// Look up a back only in this seat's own support row. Never put art on the back itself.
 export function previewCard(v,b) {
-  if (!b.matches("#table .face[data-key]")) return
-  const c=cards(v).find(x=>x.key===b.dataset.key)
+  if (!b.matches("#table .card[data-key]")) return
+  const key=b.dataset.key, back=b.classList.contains("back")
+  const c=back ? v.self.support.find(s=>s && !s.up && s.face?.key===key)?.face :
+    cards(v).find(x=>x.key===key)
   if(!c) return
   const peek=$("#peek"), img=b.querySelector("img:not([hidden])")
   peek.replaceChildren(...cardText(v,c))
-  if(img?.naturalWidth) {
+  if(back) {
+    peek.querySelector(".identity").prepend(div("hint",privateLabel))
+    const art=illustrate(peek,c.number)
+    art?.addEventListener("load",()=>{
+      if(art.isConnected && b.isConnected) placePreview(peek,b)
+    },{once:true})
+  } else if(img?.naturalWidth) {
     const art=img.cloneNode()
     art.width=img.naturalWidth
     art.height=img.naturalHeight
@@ -312,6 +322,10 @@ export function previewCard(v,b) {
     peek.prepend(art)
   }
   peek.hidden=false
+  placePreview(peek,b)
+}
+
+function placePreview(peek,b) {
   const r=b.getBoundingClientRect(), gap=12
   const w=peek.offsetWidth, h=peek.offsetHeight
   const right=innerWidth-r.right, left=r.left
@@ -345,7 +359,7 @@ export function panel(v,state,buttons) {
     div("",(a.index+1)+"　"+a.number+(a.negated?"　無効":"　解決待ち")+
       (a.targets?.length?" → "+a.targets.join("、"):"")+(a.against!=null?" → 発動 "+(a.against+1):"")))))
   if (c) {
-    const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?"自分だけに見える伏せ札":"選択中"),
+    const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?privateLabel:"選択中"),
       ...cardText(v,c))
     for (const key of state.targets) {
       const target = list.find(card=>card.key===key)

@@ -77,10 +77,23 @@ async function checkImages(f) {
 }
 const context=(f,node)=>!node.dispatchEvent(new f.contentWindow.MouseEvent("contextmenu",
   {button:2,cancelable:true,bubbles:true}))
+const pointer=(b,type,pointerType="mouse")=>b.dispatchEvent(new b.ownerDocument.defaultView.PointerEvent(type,
+  {pointerId:9,pointerType,isPrimary:true,bubbles:true,clientX:45,clientY:60}))
+async function checkSetPeek(f) {
+  const back=card(f,"S0"), peek=q(f,"#peek")
+  pointer(back,"pointerover")
+  await until(()=>!peek.hidden && peek.querySelector("img:not([hidden])")?.naturalWidth,"自分の伏せ札の拡大")
+  const img=peek.querySelector("img"), box=peek.getBoundingClientRect()
+  check(img.src===imageURL("N-018") && img.referrerPolicy==="no-referrer" &&
+    peek.innerText.includes("自分だけに見える伏せ札") && peek.innerText.includes("ライフ +2") &&
+    box.left>=0 && box.top>=0 && box.right<=f.clientWidth && box.bottom<=f.clientHeight,"伏せ札の画像・効果と位置")
+  checkIdentity(f,"香燐","N-018","特","鷹","#peek .identity")
+  check(back.classList.contains("back") && !back.querySelector("img"),"盤面では伏せたまま")
+  pointer(back,"pointerout")
+  check(peek.hidden && !peek.childElementCount,"伏せ札のプレビューを破棄")
+}
 async function checkPeek(f) {
   const peek=q(f,"#peek"), cardToRead=card(f,"H3")
-  const pointer=(b,type,pointerType="mouse")=>b.dispatchEvent(new f.contentWindow.PointerEvent(type,
-    {pointerId:9,pointerType,isPrimary:true,bubbles:true,clientX:45,clientY:60}))
   pointer(cardToRead,"pointerover")
   await until(()=>!peek.hidden,"マウスでカードを確認")
   const box=peek.getBoundingClientRect()
@@ -89,18 +102,21 @@ async function checkPeek(f) {
     box.left>=0 && box.top>=0 && box.right<=f.clientWidth && box.bottom<=f.clientHeight,"プレビューの内容と位置")
   pointer(cardToRead,"pointerout")
   check(peek.hidden && !peek.childElementCount,"プレビューを閉じる")
-  pointer(card(f,"S0"),"pointerover")
+  await checkSetPeek(f)
+  pointer(q(f,".deck"),"pointerover")
   await wait(250)
-  check(peek.hidden,"伏せ札はプレビューしない")
+  check(peek.hidden,"山札はプレビューしない")
   // Long press must not consume the pending payment or become a tap.
-  cardToRead.setPointerCapture=()=>{}
-  pointer(cardToRead,"pointerdown","touch")
-  await until(()=>!peek.hidden,"長押しでカードを確認")
-  pointer(cardToRead,"pointerup","touch")
-  cardToRead.dispatchEvent(new f.contentWindow.MouseEvent("click",{detail:1,bubbles:true}))
-  delete cardToRead.setPointerCapture
-  check(peek.hidden && ready(f,"発動する") && q(f,".energy.picked") && card(f,"S0").classList.contains("picked"),
-    "長押しの後も選択と支払いを維持")
+  for(const b of [cardToRead,card(f,"S0")]) {
+    b.setPointerCapture=()=>{}
+    pointer(b,"pointerdown","touch")
+    await until(()=>!peek.hidden,"長押しでカードを確認")
+    pointer(b,"pointerup","touch")
+    b.dispatchEvent(new f.contentWindow.MouseEvent("click",{detail:1,bubbles:true}))
+    delete b.setPointerCapture
+    check(peek.hidden && ready(f,"発動する") && q(f,".energy.picked") && card(f,"S0").classList.contains("picked"),
+      "長押しの後も選択と支払いを維持")
+  }
 }
 function checkZoom(f,node) {
   const img=node.querySelector("img"), before=img.getBoundingClientRect()
@@ -231,7 +247,7 @@ async function solo() {
   for(const node of [card(f,"S0"),q(f,".deck"),q(f,".energy")])
     check(!context(f,node) && !q(f,"#zoom").open,"裏向きの札やチャクラの拡大を防ぐ")
   check(original.every(img=>img.isConnected),"選択時に画像を読み直した")
-  check(!card(f,"S0").querySelector("img"),"伏せ札の確認時に画像が見える")
+  check(!card(f,"S0").querySelector("img"),"伏せ札の確認後も盤面は裏向き")
   click(f,"選択を取り消す")
   // Observe only this test frame's own Worker. The app has no test input channel.
   const submitted=[]
@@ -301,18 +317,18 @@ async function solo() {
 
   await ordered()
   const source=card(f,"H2"), slot=q(f,'[data-empty="1"]')
-  const pointer=(name,node)=>{
+  const dragPointer=(name,node)=>{
     const r=node.getBoundingClientRect()
     source.dispatchEvent(new f.contentWindow.PointerEvent(name,{pointerId:33,pointerType:"touch",isPrimary:true,bubbles:true,
       clientX:r.x+r.width/2,clientY:r.y+r.height/2}))
   }
   // Synthetic events have no device pointer to capture. Check native capture separately.
   source.setPointerCapture=()=>{}
-  pointer("pointerdown",source)
-  pointer("pointermove",slot)
+  dragPointer("pointerdown",source)
+  dragPointer("pointermove",slot)
   await wait(500)
   check(q(f,".ghost") && q(f,"#peek").hidden && !submitted.length,"ドラッグ中は長押しに切り替わらない")
-  pointer("pointerup",slot)
+  dragPointer("pointerup",slot)
   await until(()=>turn(f) && card(f,"S1"),"ドラッグでセット")
   check(tap===JSON.stringify(submitted),"タップとドラッグの差")
   await ordered()
@@ -337,7 +353,12 @@ async function solo() {
     card(f,key).click()
     click(f,'#table [data-zone="slot3"]')
     await until(()=>turn(f) && card(f,"S3"),"非公開のセット")
+    const before=submitted.length
+    pointer(card(f,"S3"),"pointerover")
+    await until(()=>q(f,"#peek img")?.src===imageURL(number),"セットした札の画像と枠の一致")
+    check(submitted.length===before && !q(f,".picked"),"伏せ札の確認だけでは選択も送信もしない")
     await end(f)
+    check(q(f,"#peek").hidden && !q(f,"#peek").childElementCount,"手番交代で伏せ札のプレビューを破棄")
     const row=q(f,".hand")
     check(row.children.length>=8 && row.scrollWidth<=row.clientWidth &&
       row.lastElementChild.offsetTop>row.firstElementChild.offsetTop,"狭い画面で多い手札を折り返す")
@@ -391,6 +412,14 @@ async function pair() {
   const initial=await route()
   await Promise.all([checkImages(h),checkImages(g)])
   check(!card(h,"xS0") && !card(g,"S0").querySelector("img"),"発動前の伏せ札")
+  const opponentBack=q(h,".sheet .row2.col0 .back")
+  pointer(opponentBack,"pointerover")
+  await checkSetPeek(g)
+  await wait(250)
+  check(q(h,"#peek").hidden && !q(h,"#peek").childElementCount &&
+    !h.contentWindow.performance.getEntriesByName(imageURL("N-018")).length &&
+    !q(g,".picked") && ready(g,"伏せ札を確認"),"相手の伏せ札は表示も画像取得もせず、確認側の選択も変えない")
+  pointer(opponentBack,"pointerout")
   check(context(h,card(h,"H0")) && q(h,"#zoom").open,"ホストの画像確認")
   click(g,"伏せ札を確認")
   checkIdentity(g,"香燐","N-018","特","鷹")
