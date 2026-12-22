@@ -1,3 +1,5 @@
+import {imageURL} from "./card-images.js"
+
 const $ = s => document.querySelector(s)
 function el(tag, cls, ...children) {
   const node = document.createElement(tag)
@@ -12,11 +14,43 @@ export const button = (text, fn, cls="") => {
   b.onclick = fn
   return b
 }
-const art = [
-  ["#efa15e","#ffebb6","#e96b36"], ["#aea2ce","#e8dbff","#c1b2ff"],
-  ["#57475a","#fc5058","#201b28"], ["#8073d2","#535091","#c2faff"],
-  ["#94cbde","#e4fcff","#edffff"], ["#84b7a8","#daf9e6","#90ffd7"],
-]
+// Retain only image nodes for the next render, including separate copies of a card.
+function collectImages(root) {
+  const images = new Map()
+  for (const img of root.querySelectorAll("img.cardImage")) {
+    const url = img.getAttribute("src")
+    if (!images.has(url)) images.set(url,[])
+    images.get(url).push(img)
+  }
+  return images
+}
+
+const retryAfter = new Map()
+function illustrate(parent,number,images) {
+  const url = imageURL(number)
+  if (!url) return
+  let img = images.get(url)?.pop()
+  if (!img) {
+    if (retryAfter.get(url) > performance.now()) return
+    img = el("img","cardImage")
+    img.alt = ""
+    img.draggable = false
+    img.referrerPolicy = "no-referrer"
+    img.decoding = "async"
+    img.hidden = true
+    img.onload = () => {
+      retryAfter.delete(url)
+      img.hidden = false
+    }
+    img.onerror = () => {
+      retryAfter.set(url,performance.now()+15000)
+      img.remove()
+    }
+    img.src = url
+  }
+  parent.prepend(img)
+}
+
 const symbol = (cls,text) => el("span",cls,text)
 const keyOf = c => c?.key
 export function cards(v) {
@@ -24,23 +58,20 @@ export function cards(v) {
     ...v.self.support.map(s=>s?.face),...v.other.support.map(s=>s?.face)].filter(Boolean)
 }
 
-function face(c,life) {
+function face(c,images,life) {
   const hand = c.key.startsWith("H")
   const b = el("button","card "+c.color+(!hand && c.rest ? " rest":""))
   const no = symbol("no",c.number)
   if (hand) {
-    const n = Number(c.number.slice(2))
-    const [sky,sun,light] = art[({19:0,17:1,13:2,14:3,15:4,16:5})[n] ?? n%6]
     const pic = div("art",el("i","",c.dmg),el("b","",c.pow),el("em","",c.hp))
-    pic.style.setProperty("--sun",sun)
-    pic.style.setProperty("--sky",sky)
-    pic.style.setProperty("--light",light)
+    illustrate(pic,c.number,images)
     b.append(pic,no)
   } else if (life != null) {
     b.append(symbol("role","リーダー"),symbol("stat",life),no)
   } else {
     b.append(no,symbol("power","POW "+(c.pow ?? "?")+" / "+c.hp))
   }
+  if (!hand) illustrate(b,c.number,images)
   b.title = c.number+"　DMG "+c.dmg+"　POW "+(c.pow ?? "?")+
     (life != null ? "　ライフ "+life : "　HP "+c.hp)+(c.rest ? "　レスト":"")
   b.setAttribute("aria-label",b.title)
@@ -48,7 +79,7 @@ function face(c,life) {
   return b
 }
 
-function sheet(side, enemy, state) {
+function sheet(side, enemy, state, images) {
   const grid = div("sheet")
   const place = (col,row,item,width=1) => {
     const x = enemy ? 8-col-width : col
@@ -66,7 +97,7 @@ function sheet(side, enemy, state) {
     const slot=Number.isInteger(card.position) && card.position>=0 && card.position<30 ? card.position : i
     const position=[2,3,1,4,0,5][slot] ?? slot
     while(field.children.length<=position) field.append(div("fieldSlot"))
-    field.children[position].append(face(card))
+    field.children[position].append(face(card,images))
   }
   field.setAttribute("role","group")
   field.setAttribute("aria-label",(enemy?"相手":"自分")+"のキャラクターエリア")
@@ -74,10 +105,11 @@ function sheet(side, enemy, state) {
   const zone = (col,row,item) => place(col,row,div("space",item))
   const label = (name,n) => div("zone",name,...(n == null ? [] : [el("small","",n)]))
   zone(6,1,label("メイン"))
-  zone(5,2,face(side.leader,side.life))
+  zone(5,2,face(side.leader,images,side.life))
   zone(6,2,div("card back deck",el("span","",el("small","","山札"),side.deck)))
   zone(7,2,label("除外",side.exile))
-  const summon = div("card summon","登場")
+  const summon = div("card summon",symbol("","登場"))
+  illustrate(summon,"SP-001",images)
   if (side.summonRest) {
     summon.classList.add("rest")
     summon.append(el("small","","レスト"))
@@ -93,7 +125,7 @@ function sheet(side, enemy, state) {
         item.dataset.zone = "slot"+i
         item.setAttribute("aria-label","枠"+(i+1)+"にセット")
       }
-    } else if (slot.up) item = face(slot.face)
+    } else if (slot.up) item = face(slot.face,images)
     else {
       item = el(enemy ? "div":"button","card back",symbol("mark",""))
       if (!enemy) item.dataset.key = slot.face.key
@@ -123,10 +155,10 @@ function seat(v,s,name) {
     symbol("","手札　"+s.count+" 枚"),symbol("","チャクラ　"+s.chakra.filter(Boolean).length+" / 5"))
 }
 
-function hand(list) {
+function hand(list,images) {
   const row = div("hand")
   list.forEach((c,i)=>{
-    const node = face(c)
+    const node = face(c,images)
     const delta = i-(list.length-1)/2
     node.style.setProperty("--tilt",Math.max(-8,Math.min(8,delta*3))+"deg")
     node.style.setProperty("--shift",Math.min(1,delta*delta*.15)+"cqw")
@@ -138,13 +170,14 @@ function hand(list) {
 
 export function draw(v,state) {
   const table = $("#table")
+  const images = collectImages(table)
   const player = v.player === v.self.seat
   const info = v.actor===v.self.seat ? "あなたの手番" : "相手の手番"
   const focus = document.activeElement?.dataset
   const offsets = Array.from(table.querySelectorAll(".field,.hand"),row=>row.scrollLeft)
-  table.replaceChildren(seat(v,v.other,"相手"),sheet(v.other,true,state),
+  table.replaceChildren(seat(v,v.other,"相手"),sheet(v.other,true,state,images),
     div("divider",info+(v.phase==="window"?"　／　"+(player?"あなた":"相手")+"の応答":"")),
-    sheet(v.self,false,state),seat(v,v.self,"自分"),hand(state.hand))
+    sheet(v.self,false,state,images),seat(v,v.self,"自分"),hand(state.hand,images))
   Array.from(table.querySelectorAll(".field,.hand")).forEach((row,i)=>{row.scrollLeft=offsets[i] || 0})
   for (const b of table.querySelectorAll("button")) {
     const {key,pay} = b.dataset
@@ -187,6 +220,7 @@ export function draw(v,state) {
 // Build the large controls solely from this seat's currently visible, actionable elements.
 export function enlarge(activate) {
   const list=$("#positions")
+  const images = collectImages(list)
   list.replaceChildren()
   const shown=new Set()
   function row(title,selector) {
@@ -209,6 +243,7 @@ export function enlarge(activate) {
       if (item.classList.contains("red") || item.classList.contains("blue")) {
         b.classList.add(item.classList.contains("red")?"red":"blue")
       }
+      if (item.classList.contains("card")) illustrate(b,item.querySelector(".no")?.textContent,images)
       group.append(b)
     }
     list.append(el("h3","",title),group)
