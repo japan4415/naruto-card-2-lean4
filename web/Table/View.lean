@@ -97,6 +97,7 @@ def card (g : GameState) (c : CardId) (key : String) : Json := Id.run do
     | .ok a => some a.power | _ => none
   let kind := if d.kind == .leader then "leader" else if d.kind == .ex then "ex" else "normal"
   return Json.mkObj [("key", .str key), ("number", .str (Practice.number c)),
+    ("name", toJson d.printedName), ("attributes", toJson d.attributes), ("traits", toJson d.traits),
     ("color", toJson d.colors.head?), ("kind", .str kind), ("pow", toJson power),
     ("dmg", toJson (d.offense.map Offense.dmg)), ("hp", toJson (d.hp.map (· - u.wounds))),
     ("rest", toJson (u.orientation == .rested)), ("blocked", toJson (u.blockedTurn == some g.turn.number)),

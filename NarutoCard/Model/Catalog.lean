@@ -99,6 +99,7 @@ structure CardDef where
   ex : Option EXCondition := none
   singleEX : Option (Nat × SingleEntry) := none
   printedName : Option String := none
+  attributes : List String := []
   traits : List String := []
   lockIfRevealed : Option String := none
   support : Option Support := none

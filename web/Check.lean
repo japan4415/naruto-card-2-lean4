@@ -11,7 +11,10 @@ open Table NarutoCard
     (hints a .first).compress == "{}" &&
     (hints a .second).compress.contains "\"S0\":{\"issue\":\"\"" &&
     (hints a .second).compress.contains "相手の手番には伏せた札" &&
-    !(view a .first).compress.contains "N-018" && (view a .second).compress.contains "N-018"
+    !(view a .first).compress.contains "N-018" && (view a .second).compress.contains "N-018" &&
+    !(view a .first).compress.contains "香燐" && (view a .second).compress.contains "香燐" &&
+    (view a .first).compress.contains "\"attributes\":[\"火\",\"雷\"]" &&
+    (view a .first).compress.contains "\"traits\":[\"うちは一族\",\"鷹\"]"
   | _, _ => false
 
 #guard
