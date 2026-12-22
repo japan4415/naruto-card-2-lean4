@@ -101,9 +101,28 @@ const end=async f=>{
   await until(()=>turn(f),"次のメイン")
 }
 
+async function opening(f,seat) {
+  await until(()=>q(f,"#status").textContent.includes(seat+"の席") &&
+    ready(f,"このまま") && ready(f,"全部引き直す"),seat+"の初手確認")
+  check(q(f,".eyebrow").textContent.startsWith("ターン 01") && q(f,".hand").children.length===5 &&
+    !q(f,".field .card") && f.contentDocument.querySelectorAll(".sheet .row2 .outline").length===10,
+    "初手5枚で前列とサポートは空")
+}
+
 async function solo() {
   const f=await open()
-  await until(()=>ready(f,"伏せ札を確認"),"練習開始")
+  await opening(f,"紅")
+  const kept=[...q(f,".hand").children].map(b=>b.dataset.number)
+  click(f,"このまま")
+  await opening(f,"青")
+  click(f,"全部引き直す")
+  await until(()=>turn(f),"初手決定後のメイン")
+  check(q(f,".hand").children.length===6 && kept.every((n,i)=>card(f,"H"+(i+1)).dataset.number===n),
+    "先攻の初手を維持して1枚ドロー")
+  report.textContent+="\n両席の初手5枚、維持と引き直し、先攻の1枚ドローを確認"
+  click(f,"#start")
+  click(f,'#practice [value=scene]')
+  await until(()=>ready(f,"伏せ札を確認"),"カットインの練習")
   check(q(f,"#audio").ariaPressed==="false","音の初期値")
   const original=await checkImages(f)
   check(original.length===11 && new Set(original.map(img=>img.src)).size===10 &&
@@ -269,7 +288,7 @@ async function solo() {
 
 async function pair() {
   const h=await open()
-  await until(()=>ready(h,"伏せ札を確認"),"起動")
+  await opening(h,"紅")
   const Base=h.contentWindow.RTCPeerConnection
   let current
   h.contentWindow.RTCPeerConnection=class extends Base {
@@ -284,10 +303,12 @@ async function pair() {
     return type
   }
   click(h,"#connect")
+  check(q(h,"#mode").value==="deal","通信対戦の初期設定は初手から")
   q(h,"#mode").value="scene"
   click(h,"#create")
   await until(()=>q(h,"#invite").value,"招待")
   const g=await open(q(h,"#invite").value)
+  check(q(g,"#lobby").open && !q(g,".hand"),"招待リンクでは練習を始めない")
   click(g,"#join")
   await until(()=>ready(g,"伏せ札を確認"),"2席の接続")
   const initial=await route()

@@ -233,7 +233,7 @@ function reset() {
   connected=true
   tell("")
 }
-async function start(mode) {
+async function start(mode="deal") {
   reset()
   local=true
   status("読み込み中")
@@ -646,11 +646,11 @@ $("#copy").onclick=async()=>{
 }
 $("#back").onclick=()=>{
   lobby.close()
-  if(!frame && local){clearInvite();start("scene")}
+  if(!frame && local){clearInvite();start()}
 }
 if(locationHash().has("join")||locationHash().has("room")){
   waiting()
   status("招待")
   if(locationHash().has("room") && sessionStorage.getItem("seat:"+locationHash().get("room")))initiate(false)
   else showLobby()
-} else start("scene")
+} else start()
