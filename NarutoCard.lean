@@ -91,3 +91,4 @@ import NarutoCard.Game.WindowSerials
 import NarutoCard.Game.ReachableNumbering
 import NarutoCard.Game.SupportCoverage
 import NarutoCard.Game.PlayerCoverage
+import NarutoCard.Game.PendingResources
