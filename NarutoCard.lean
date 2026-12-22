@@ -58,3 +58,4 @@ import NarutoCard.Game.PowerCoverage
 import NarutoCard.Game.DeclarationCoverage
 import NarutoCard.Game.PriorityCoverage
 import NarutoCard.Game.DamageCoverage
+import NarutoCard.Game.CombatCoverage
