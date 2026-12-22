@@ -20,6 +20,7 @@
 <main>
   <section id="mat" aria-label="プレイシート">
     <div id="table">判定を読み込んでいます…</div>
+    <div id="motion" inert aria-hidden="true"></div>
     <svg id="line" aria-hidden="true">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
@@ -31,8 +32,10 @@
   </section>
   <aside>
     <div id="tools">
+      <button id="audio" aria-label="着地音" aria-pressed="false">音 オフ</button>
       <button id="expand" aria-haspopup="dialog">札を拡大</button>
     </div>
+    <div id="delta" role="status"></div>
     <div id="panel"></div>
     <p id="notice" role="status"></p>
     <details id="log"><summary>対戦履歴</summary><ol></ol></details>

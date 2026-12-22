@@ -110,7 +110,11 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .art i {left:0;top:0;background:white;color:var(--contrast);clip-path:polygon(0 0,100% 0,0 100%);padding-right:1.15cqw}
 .art b {right:0;top:0;background:var(--contrast);border:solid white;border-width:0 0 .25cqw .25cqw;transform:skew(-6deg)}
 .art em {right:0;bottom:-.1cqw;background:var(--ink);width:32%;height:19%;font-size:1.48cqw;clip-path:polygon(28% 0,100% 0,100% 100%,0 100%);padding-left:.45cqw}
-.ghost {position:fixed;z-index:30!important;pointer-events:none;rotate:0deg!important;translate:0 0!important;opacity:.86}
+#motion {position:absolute;inset:0;z-index:12;pointer-events:none}
+#motion .card {position:absolute}
+#delta:not(:empty) {display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:800;color:#ffbb60;margin:6px 0 10px}
+#table .sending {opacity:.58;box-shadow:0 0 0 4px #191b2a88}
+.ghost {position:fixed;margin:0!important;z-index:30!important;pointer-events:none;rotate:0deg!important;translate:0 0!important;opacity:.86}
 aside {padding:1rem 8px 0 0;min-width:0}
 #tools {display:flex;gap:6px;justify-content:end;margin-bottom:8px}
 #tools button,#collapse {font-size:.88rem;padding:.3rem .75rem}
@@ -163,6 +167,7 @@ dialog::backdrop {background:#111222a8;backdrop-filter:blur(5px)}
   #mat {max-width:560px;margin:auto;border-radius:10px}
   aside {padding:10px;position:relative}
   #tools {position:absolute;right:8px;top:4px;gap:3px}
+  #delta:not(:empty) {margin-top:42px;font-size:.9rem}
   #tools button {font-size:.77rem;padding:0 .55em}
   #panel .eyebrow {display:flex;align-items:center;min-height:34px;font-size:.8rem}
   #panel > .attack {position:sticky;top:0;z-index:11;background:var(--ink)}
@@ -191,5 +196,10 @@ dialog::backdrop {background:#111222a8;backdrop-filter:blur(5px)}
   .hand .no {font-size:1.8cqw}
   .art i,.art b {font-size:2.65cqw}
   .art em {font-size:1.9cqw}
+}
+@media(max-width:346px) {
+  #tools {position:static}
+  #delta:not(:empty) {margin-top:0}
+  header strong {display:none}
 }
 @media(prefers-reduced-motion:reduce){* {transition:none!important;animation:none!important}}

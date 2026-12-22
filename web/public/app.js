@@ -1,6 +1,7 @@
 import { signal, link } from "./rtc.js"
 import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards, enlarge } from "./draw.js"
+import { clearMotion, feedback, returnCard } from "./feedback.js"
 import { placement, targets } from "./guide.js"
 
 const $ = s => document.querySelector(s)
@@ -9,6 +10,7 @@ const tell = message => $("#notice").textContent = message
 const fresh = () => ({source:"",kind:"",cost:[],targets:[]})
 let match, frame, local = true, sending = false, connected = true, ui = fresh(), hand = []
 let sendRemote, disconnect, lastRequest = 0
+let drawTimer
 const handOrder = [null,null]
 const modes = {main:"メイン",window:"カットイン",choice:"効果の選択",won:"対戦終了"}
 const prompts = {top:"山札の上に戻す手札を選びます",exile:"除外する手札を選びます",
@@ -48,7 +50,7 @@ function payment(c) {
 function render() {
   if (!frame) return
   const v = frame.view, c = selected(), mine = ownTurn()
-  const ready = connected && !sending && !frame.stopped
+  const ready = connected && !sending && !drawTimer && !frame.stopped
   const play = ready && mine && !frame.opening
   const main = play && v.phase==="main"
   const inHand = c?.key.startsWith("H")
@@ -155,6 +157,7 @@ function render() {
   $("#positions").replaceChildren()
   $("#expand").disabled=!ready
   draw(v,state)
+  if (sending && c) table.querySelector('[data-key="'+c.key+'"]')?.classList.add("sending")
   panel(v,state,buttons)
   const logs = frame.history.toReversed().map(item=>{
     const li=document.createElement("li")
@@ -168,6 +171,8 @@ function render() {
 function receive(next) {
   if (frame?.matchId===next.matchId && next.seq<frame.seq) return
   release()
+  clearTimeout(drawTimer)
+  drawTimer=undefined
   const previous = frame
   frame=next
   ui=fresh()
@@ -184,18 +189,13 @@ function receive(next) {
   tell("")
   if (local) status("練習 ・ "+(next.view.self.seat ? "青":"紅")+"の席")
   render()
-  if(previous && previous.view.self.seat===self.seat && previous.seq!==next.seq &&
-     !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for (const side of ["other","self"]) {
-      const old=previous.view[side], now=next.view[side]
-      const grid=document.querySelectorAll(".sheet")[side==="other"?0:1]
-      const land = node=>node?.animate([{transform:"translateY(-5px) scale(1.06)"},{transform:"none"}],{duration:160})
-      if(old.field.length < now.field.length) land(grid.querySelector(".field .card"))
-      if(old.life!==now.life) land(grid.querySelector(".stat"))
-      now.chakra.forEach((up,i)=>{
-        if(up!==old.chakra[i])grid.querySelector(".col"+i+".row3 .card")?.animate(
-          [{transform:"rotateY(90deg)"},{transform:"rotateY(0deg)"}],{duration:175})
-      })
+  if (!previous || previous.view.self.seat!==self.seat || previous.matchId!==frame.matchId || next.seq>previous.seq+1) {
+    clearMotion()
+  } else if (next.seq===previous.seq+1) {
+    const wait=feedback(previous.view,next.view)
+    if (wait) {
+      drawTimer=setTimeout(()=>{drawTimer=undefined;render()},wait)
+      render()
     }
   }
 }
@@ -205,6 +205,9 @@ function localFrame(seat,f) {
   if (f.opening ? seat===0 && !f.ready : seat===(v.player ?? v.actor)) receive(f)
 }
 function reset() {
+  clearTimeout(drawTimer)
+  drawTimer=undefined
+  clearMotion()
   release()
   $("#wide").close()
   $("#positions").replaceChildren()
@@ -232,7 +235,7 @@ async function start(mode) {
 }
 
 async function send(kind, extra={}) {
-  if (sending || !connected || frame.stopped) return
+  if (sending || drawTimer || !connected || frame.stopped) return
   const {matchId,seq,view} = frame
   const action={kind,source:ui.source,targets:ui.targets,cost:ui.cost,...extra}
   const request={type:"intent",matchId,baseSeq:seq,requestId:++lastRequest,action}
@@ -251,7 +254,7 @@ async function send(kind, extra={}) {
 }
 
 function select(key) {
-  if (!frame || sending || !connected) return
+  if (!frame || sending || drawTimer || !connected) return
   tell("")
   const v=frame.view, c=selected()
   if (c && ui.source!==key && /^(x?[FL])/.test(key) && ownTurn() && !v.choice) {
@@ -284,7 +287,7 @@ const table=$("#table")
 let drag, ignoreClick=false
 function activate(target) {
   const item=target.closest("[data-pay],[data-key],[data-zone]")
-  if (!item || !frame || !connected || sending) return
+  if (!item || !frame || !connected || sending || drawTimer) return
   const {pay,key,zone}=item.dataset
   const c=selected()
   if (pay!=null) {
@@ -307,8 +310,9 @@ function release() {
 }
 table.onpointerdown=e=>{
   const b=e.target.closest("[data-key]")
-  if(!b || !e.isPrimary || e.button!==0 || sending || !connected) return
+  if(!b || !e.isPrimary || e.button!==0 || sending || drawTimer || !connected) return
   const rect=b.getBoundingClientRect()
+  for (const anim of b.getAnimations()) anim.cancel()
   drag={b,id:e.pointerId,dx:e.clientX-rect.x,dy:e.clientY-rect.y,x:e.clientX,y:e.clientY}
   b.setPointerCapture(e.pointerId)
 }
@@ -333,11 +337,18 @@ table.onpointermove=e=>{
   drag.ghost.style.left=e.clientX-dx+"px"
   drag.ghost.style.top=e.clientY-dy+"px"
 }
-table.onpointercancel=()=>{release();cancel()}
+function abortDrag(e) {
+  if (!drag || (e && e.pointerId!==drag.id)) return
+  const key=drag.b.dataset.key, rect=drag.ghost?.getBoundingClientRect()
+  release()
+  cancel()
+  returnCard(key,rect)
+}
+table.onpointercancel=table.onlostpointercapture=abortDrag
 table.onpointerup=e=>{
   if(!drag || e.pointerId!==drag.id)return
   const {b,ghost}=drag
-  const source=b.dataset.key
+  const source=b.dataset.key, rect=ghost?.getBoundingClientRect()
   release()
   if(!ghost)return
   ignoreClick=true
@@ -373,11 +384,12 @@ table.onpointerup=e=>{
     }
   }
   cancel()
+  returnCard(source,rect)
 }
 document.addEventListener("keydown",e=>{
   const modal=$("dialog[open]")
   if(modal && modal!==$("#wide"))return
-  if(!modal && e.key==="Escape"){release();cancel()}
+  if(!modal && e.key==="Escape"){if (drag) abortDrag();else cancel()}
   if(!e.key.startsWith("Arrow") || !(modal || $("main")).contains(e.target))return
   const list=Array.from((modal || $("main")).querySelectorAll("button:enabled"))
   const i=list.indexOf(e.target)

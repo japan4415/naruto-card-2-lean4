@@ -73,7 +73,7 @@ function changes(before, v) {
     const who = key === "self" ? "自分" : "相手"
     if (side.revealCount > last.revealCount) log.push(who + " 公開 " + side.revealed)
     const life = side.life - last.life
-    if (life) log.push(who + (life > 0 ? " 回復 +" + life : " ライフ −" + -life))
+    if (life) log.push(who + (life > 0 ? " 回復 +" + life : (before.phase==="combat"?" 被弾 −":" ライフ −") + -life))
     const paid = last.chakra.filter(Boolean).length - side.chakra.filter(Boolean).length
     if (paid) log.push(who + (paid > 0 ? " 支払い " + paid : " チャクラ回復"))
     if (side.field.length > last.field.length) log.push(who + " 登場")
