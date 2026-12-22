@@ -4,7 +4,7 @@
 
 [対戦記録の定理](../NarutoCard/Tests/RegisteredPaths.lean) `Fixture.Paths.registered_coverage` は、登録した各番号について、初期配置からそのカードを使い、効果を解決して同じターンのメインフェイズに戻れる記録が少なくとも1つあることを示す。番号の一覧は登録表と重複回数まで一致する。
 
-[記録の検査](../NarutoCard/Tests/ExampleRun.lean)では、対象の1手で実際に使う個体の番号、版、カード定義を照合する。自動処理、応答、選択を含む記録のどの位置でも、[直前までの再生で到達する状態に対して `Covered` と `Step` が成り立ち、遷移先も整合する](../NarutoCard/Game/Replay.lean)。同じ状態で選べる別の入力や、別の手順で到達する全状態については未証明。
+[記録の検査](../NarutoCard/Tests/ExampleRun.lean)では、対象の1手で実際に使う個体の番号、版、カード定義を照合する。自動処理、応答、選択を含む記録のどの位置でも、[直前までの再生で到達する状態に対して `Covered` と `Step` が成り立ち、遷移先も整合する](../NarutoCard/Game/Replay.lean)。別の手順で到達した局面についても、[選択の全入力](../NarutoCard/Game/ChoiceCoverage.lean)や[応答のパス](../NarutoCard/Game/PassCoverage.lean)などは判定条件を証明した。全局面・全入力を扱う証明は未完成。
 
 | 検証する手順 | 番号数 | 記録の前提 |
 | --- | ---: | --- |
@@ -36,11 +36,11 @@
 | N-010、N-020 | [EXを除くKOと、EXも対象にできる手札戻し](../NarutoCard/Tests/Targets.lean) | 対象が場を離れた場合の攻撃続行や再選択 |
 | N-011 | **未登録**。[調査記録](rules-research.md)に版の違いと再構成資料の照合結果を記載 | 印刷値と能力の有無を判読できる原資料 |
 | N-012、ST02-001 | [最後の1枚を引いた後の山札戻しと除外](../NarutoCard/Tests/Replay.lean) | 空の山札を効果の途中で判定するか。比較には体験会の進行を使用 |
-| N-013 | [選択後の公開と特徴に応じた攻撃制限](../NarutoCard/Tests/Reveal.lean) | 山札が空で公開できない場合 |
+| N-013 | [選択後の公開と特徴に応じた攻撃制限](../NarutoCard/Tests/Reveal.lean)、[最後の1枚として登場する例](../NarutoCard/Tests/EmptyReveal.lean) | 山札が空で公開できない場合 |
 | N-014 | [2枚を使った登場と次の相手ターンの攻撃制限](../NarutoCard/Tests/EX.lean) | 12月版の本文と製品版の差。夏の資料とは効果が異なる |
 | N-019 | [通常登場](../NarutoCard/Tests/Witness.lean)と[戦闘値](../NarutoCard/Tests/Registry.lean) | 個別能力の有無を含む本文全体 |
 | N-021 | [先頭を見て上か下に置き、保留した攻撃を再開](../NarutoCard/Tests/Inspect.lean) | 山札が空のときの確認処理 |
-| N-022 | [先頭を公開し、EX以外なら登場させる](../NarutoCard/Tests/SingleEX.lean) | 最後の1枚を登場させたときの勝敗と登場時効果の順序 |
+| N-022 | [先頭を公開し、EX以外なら登場させる](../NarutoCard/Tests/SingleEX.lean)、[後のドローで1枚不足する例](../NarutoCard/Tests/ShortDraw.lean) | 最後の1枚を登場させたときの勝敗と登場時効果の順序 |
 | ST03-001、SP-001 | [登場カードを再びアクティブにして同じターンに登場](../NarutoCard/Tests/Leader.lean) | 製品版の場の上限や追加の登場制限 |
 
 ## 裁定が出たときの照合手順
