@@ -51,6 +51,21 @@ theorem declare_covered (e : Edit cfg b) (t : Turn) (src dst : CardId)
     · trivial
   · intro _; trivial
 
+theorem declare_covered_iff (e : Edit cfg b) (t : Turn) (src dst : CardId) :
+    (e.declare t src dst).Covered ↔ e.DeclarationKnown t src dst := by
+  refine ⟨?_, e.declare_covered t src dst⟩
+  intro pre left right active free target fresh
+  simp only [declare, Plan.need, Bind.bind, Plan.bind, Pure.pure, Plan.Covered,
+    beq_iff_eq, fresh, ↓reduceIte] at pre
+  have haste := pre ⟨left, right⟩ active free target
+  refine ⟨(haste_covered_iff ..).mp haste.left, ?_⟩
+  intro rush first
+  have known := haste.right rush
+  simp only [Plan.Covered, first, ↓reduceIte] at known
+  cases ans : cfg.rulings.firstHaste with
+  | none => simp [ans, Plan.known, Plan.bind, Plan.Covered] at known
+  | some => rfl
+
 theorem present_registered {e : Edit cfg b} {p : Seat} {c : CardId}
     (hb : Board.OK cfg b) (present : e.present p c = true) :
     c ∈ (cfg.roster p).all := by
@@ -91,19 +106,7 @@ theorem Reachable.attack_covered_iff (reach : Reachable cfg s)
     (phase : s.control = .phase .main) (src dst : CardId) :
     Covered cfg s (.play s.turn.actor (.attack src dst)) ↔
       (Edit.begin cfg s.board).DeclarationKnown s.turn src dst := by
-  refine ⟨?_, reach.attack_covered phase _ _ _⟩
-  intro h left right active free target fresh
-  have pre : ((Edit.begin cfg s.board).declare s.turn src dst).Covered :=
-    Plan.Covered.left (h.main_action phase)
-  simp only [Edit.declare, Plan.need, Bind.bind, Plan.bind, Pure.pure, Plan.Covered,
-    beq_iff_eq, fresh, ↓reduceIte] at pre
-  have haste := pre ⟨left, right⟩ active free target
-  refine ⟨(Edit.haste_covered_iff ..).mp haste.left, ?_⟩
-  intro rush first
-  have known := haste.right rush
-  simp only [Plan.Covered, first, ↓reduceIte] at known
-  cases ans : cfg.rulings.firstHaste with
-  | none => simp [ans, Plan.known, Plan.bind, Plan.Covered] at known
-  | some => rfl
+  exact ⟨fun h => (Edit.declare_covered_iff ..).mp (Plan.Covered.left (h.main_action phase)),
+    reach.attack_covered phase _ _ _⟩
 
 end NarutoCard
