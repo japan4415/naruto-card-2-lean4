@@ -88,8 +88,10 @@ export function feedback(before,now) {
     for (const c of b.field) {
       if (a.field.some(prev=>prev.position===c.position && prev.number===c.number)) continue
       const deployed=a.support.findIndex((s,n)=>s?.up && !b.support[n] && s.face.number===c.number)
-      move(deployed<0?inHand:grid.querySelector(".row2.col"+deployed),
-        grid.querySelector('[data-key="'+c.key+'"]'))
+      const from=deployed>=0 ? grid.querySelector(".row2.col"+deployed) :
+        a.count>b.count ? inHand : a.deck>b.deck ? grid.querySelector(".deck") :
+        a.trash>b.trash ? grid.querySelector(".row3.col6") : null
+      move(from,grid.querySelector('[data-key="'+c.key+'"]'))
     }
     b.chakra.forEach((up,n)=>{
       if(up!==a.chakra[n]) flip(grid.querySelector(".col"+n+".row3 .card"))
