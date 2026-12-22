@@ -5,6 +5,13 @@ import NarutoCard.Game.Payment
 namespace NarutoCard.Edit
 variable {cfg : Config} {b : Board}
 
+theorem once_spent (e : Edit cfg b) (t : Turn) (a : Ability) (cost : List CardId)
+    (text : (cfg.card (cfg.roster t.actor).leader).bind CardDef.main = some a)
+    (limit : a.frequency = .once) (used : a.id ∈ (e.read (cfg.roster t.actor).leader).used) :
+    (e.activate t a.id cost).eval = .illegal "already used" := by
+  simp [activate, text, limit, used, Plan.need, Plan.printed, Plan.deny, Bind.bind,
+    Plan.bind, Plan.eval]
+
 /-- This clause uses the printed ability, independently of number and color. -/
 theorem once_boost (e : Edit cfg b) (t : Turn) (c k : CardId) (hb : Board.OK cfg b)
     (text : (cfg.card (cfg.roster t.actor).leader).bind CardDef.main = Cards.st01001.main)
@@ -51,7 +58,6 @@ theorem once_boost (e : Edit cfg b) (t : Turn) (c k : CardId) (hb : Board.OK cfg
     have mark : 0 ∈ (f.read l).used := by
       simp [f, addPower, used, status, read, info, Board.set, own, owner, Info.modify]
       split <;> simp_all
-    simp [activate, ← show l = (cfg.roster t.actor).leader from rfl, defn, mark,
-      Plan.need, Plan.printed, Plan.deny, Bind.bind, Plan.bind, Plan.eval]
+    exact once_spent f t _ picks defn rfl mark
 
 end NarutoCard.Edit
