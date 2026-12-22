@@ -69,3 +69,4 @@ import NarutoCard.Game.AnswerCoverage
 import NarutoCard.Game.SearchCoverage
 import NarutoCard.Game.TwinCoverage
 import NarutoCard.Game.ChoiceCoverage
+import NarutoCard.Game.OpOpponent
