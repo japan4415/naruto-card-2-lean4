@@ -42,20 +42,31 @@ async function open(url="/") {
   return f
 }
 const card=(f,key)=>q(f,'#table [data-key="'+key+'"]')
-const faceNumber=b=>b.classList.contains("summon")?"SP-001":b.querySelector(".no")?.textContent
+const stats=b=>[...b.querySelectorAll(".damage,.power,.cost")].map(el=>el.textContent).join(" ")
+function checkCorners(b,expected) {
+  check(stats(b)===expected,b.dataset.key+" のDMG・POW/HP・必要チャクラ")
+  const dmg=b.querySelector(".damage"), power=b.querySelector(".power"), cost=b.querySelector(".cost")
+  check(dmg.offsetTop===0 && dmg.offsetLeft===0 && power.offsetTop===0 &&
+    dmg.offsetWidth<=power.offsetLeft+1 && Math.abs(power.offsetLeft+power.offsetWidth-b.clientWidth)<=1,
+    b.dataset.key+" の左上と右上")
+  if(cost) check(cost.offsetLeft===0 && Math.abs(cost.offsetTop+cost.offsetHeight-b.clientHeight)<=1 &&
+    b.getAttribute("aria-label").includes("チャクラ "+cost.textContent+"枚"),b.dataset.key+" の左下")
+}
 async function checkImages(f) {
-  const faces=[...f.contentDocument.querySelectorAll("#table .card")].filter(b=>
-    b.classList.contains("summon") || b.querySelector(".no"))
+  const faces=[...f.contentDocument.querySelectorAll("#table .face,#table .summon")]
   await until(()=>faces.length && faces.every(b=>{
     const img=b.querySelector("img")
     return img?.naturalWidth && !img.hidden && img.alt==="" &&
       img.referrerPolicy==="no-referrer" && !img.draggable
   }),"表向きの札の画像")
   for(const b of faces) {
-    const url=imageURL(faceNumber(b))
+    const number=b.classList.contains("summon")?"SP-001":b.dataset.number
+    const url=imageURL(number)
+    check(b.getAttribute("aria-label").includes(number) && !b.hasAttribute("title") &&
+      !b.innerText.includes(number) && !b.querySelector(".no").offsetHeight,"番号が画像に重ならない")
     check(url && b.querySelector("img").src===url,"表向きの札と画像URLの対応")
   }
-  check(!q(f,".back img,.energy img"),"裏向きの札に画像がある")
+  check(!q(f,":is(.back,.energy) :is(img,.damage,.power,.cost)"),"裏向きの札に画像や数値がある")
   return faces.map(b=>b.querySelector("img"))
 }
 const context=(f,node)=>!node.dispatchEvent(new f.contentWindow.MouseEvent("contextmenu",
@@ -92,25 +103,28 @@ async function solo() {
   check(original.length===11 && new Set(original.map(img=>img.src)).size===10 &&
     original.every(img=>img.src.startsWith("https://torecadesk.com/wp-content/uploads/")),
     "表向きの札の画像URL")
-  check([...f.contentDocument.querySelectorAll("#table .summon")].every(b=>b.textContent.includes("SP-001")),
-    "登場カードの番号")
+  checkCorners(card(f,"xF0"),"2 11/8")
+  checkCorners(card(f,"H3"),"4 10/11")
+  checkCorners(card(f,"H4"),"1 4/5 2")
+  checkCorners(card(f,"L"),"1 3/17")
+  checkCorners(card(f,"xL"),"1 3/15 1")
   const restedSummon=q(f,"#table .summon.rest"), summonBox=restedSummon.getBoundingClientRect()
-  check([...restedSummon.children].filter(c=>c.tagName!=="IMG").every(c=>{
-    const box=c.getBoundingClientRect()
-    return box.top>=summonBox.top-.5 && box.bottom<=summonBox.bottom+.5
-  }),"レストの登場カードの文字")
-  // Fit two double-digit stats inside the band in both orientations.
+  const label=restedSummon.querySelector(".restLabel").getBoundingClientRect()
+  check(label.height>0 && label.top>=summonBox.top && label.bottom<=summonBox.bottom,"レストの登場カードの文字")
+  // The top corners must not overlap even with two double-digit stats.
   const sample=card(f,"xF0").cloneNode(true)
   sample.removeAttribute("data-key")
   sample.style.visibility="hidden"
   sample.style.position="absolute"
   card(f,"xF0").parentNode.append(sample)
-  const power=sample.querySelector(".power"), range=f.contentDocument.createRange()
-  power.lastChild.textContent=" 19/18"
-  range.selectNodeContents(power)
+  const power=sample.querySelector(".power")
+  power.firstChild.nodeValue="19"
+  power.querySelector(".hp").textContent="18"
   for(const rest of [true,false]) {
     sample.classList.toggle("rest",rest)
-    check(range.getBoundingClientRect().width<=power.getBoundingClientRect().width,"POWとHPの表示幅")
+    checkCorners(sample,"2 19/18")
+    check(sample.querySelector(".damage").getBoundingClientRect().right<=power.getBoundingClientRect().left,
+      "DMGと2桁のPOW/HPが重なる")
   }
   sample.remove()
   card(f,"H2").click()
@@ -119,6 +133,9 @@ async function solo() {
   checkIdentity(f,"うちはサスケ","N-014","火 / 雷","うちは一族 / 鷹")
   card(f,"H4").click()
   checkIdentity(f,"うちはサスケ","N-015","雷","うちは一族")
+  const picked=card(f,"H4"), mark=picked.querySelector(".check")
+  check(mark.offsetTop>=picked.querySelector(".power").offsetHeight &&
+    mark.offsetLeft>=picked.querySelector(".cost").offsetWidth,"選択印が数値を隠す")
   card(f,"xL").click()
   checkIdentity(f,"うずまきナルト","N-001","風","人柱力 / 木ノ葉隠れの里 / 第七班")
   click(f,"選択を取り消す")
@@ -216,11 +233,14 @@ async function solo() {
   async function masked(key,number) {
     await ordered()
     await end(f)
-    check(card(f,key).title.includes(number),"差し替え用の札")
+    check(card(f,key).dataset.number===number,"差し替え用の札")
     card(f,key).click()
     click(f,'#table [data-zone="slot3"]')
     await until(()=>turn(f) && card(f,"S3"),"非公開のセット")
     await end(f)
+    const row=q(f,".hand")
+    check(row.children.length>=8 && row.scrollWidth<=row.clientWidth &&
+      row.lastElementChild.offsetTop>row.firstElementChild.offsetTop,"狭い画面で多い手札を折り返す")
     check(first.other.support[3]?.face===null,"公開側の枠")
     await checkImages(f)
     return JSON.stringify([first,q(f,"#table").outerHTML,q(f,"aside").outerHTML])
@@ -228,8 +248,7 @@ async function solo() {
   const a=await masked("H2","N-018"), b=await masked("H5","N-015")
   check(a===b && !a.includes("N-018") && !a.includes("N-015"),"非公開の札が判別可能")
   // Fail an actual image decode, then force a redraw within the retry delay.
-  const hand=card(f,"H0"), number=hand.querySelector(".no").textContent
-  const stats=hand.querySelector(".art").innerText
+  const hand=card(f,"H0"), number=hand.dataset.number, beforeError=stats(hand)
   const url=hand.querySelector("img").src
   const failed=[...f.contentDocument.querySelectorAll("#table img")].filter(img=>img.src===url)
   for(const img of failed) img.src="data:,"
@@ -238,7 +257,7 @@ async function solo() {
   hand.click()
   check(!card(f,"H0").querySelector("img"),"画像エラー直後の再取得")
   check(card(f,"H0").innerText.includes(number),"画像エラー時のカード番号")
-  check(card(f,"H0").querySelector(".art").innerText===stats,"画像エラー時の数値")
+  check(stats(card(f,"H0"))===beforeError,"画像エラー時の数値")
   check(ready(f,"選択を取り消す") && q(f,".attributes span") && q(f,".traits span"),
     "画像エラー時の選択操作と属性")
   return "伏せ札の種類によらず先攻の表示が一致。画像の再利用と取得失敗後の操作を確認"
@@ -285,6 +304,8 @@ async function pair() {
   await Promise.all([checkImages(h),checkImages(g)])
   check(card(h,"xS0").querySelector("img").src===card(g,"S0").querySelector("img").src,
     "公開後の両席の画像")
+  checkCorners(card(h,"xS0"),"1 4/6 1")
+  checkCorners(card(g,"S0"),"1 4/6 1")
   for (const [f,n] of [[h,0],[g,1]]) {
     const sheet=f.contentDocument.querySelectorAll(".sheet")[n]
     check(sheet.querySelectorAll(".energy").length===4 &&
@@ -299,7 +320,8 @@ async function pair() {
   for(const [f,key] of [[h,"xL"],[g,"L"]]) {
     const log=[...f.contentDocument.querySelectorAll("#log li")].map(li=>li.textContent)
     check(log.filter(x=>x.includes("支払い 1")).length===1 && log.some(x=>/^19　.*回復 \+2/.test(x)) &&
-      log.some(x=>/^20　.*被弾 −2/.test(x)) && card(f,key).title.includes("ライフ 17"),"両席の履歴とライフ")
+      log.some(x=>/^20　.*被弾 −2/.test(x)) && card(f,key).querySelector(".life").textContent==="17" &&
+      card(f,key).getAttribute("aria-label").includes("ライフ 17"),"両席の履歴とライフ")
   }
   const room=new URL(g.contentWindow.location.href).hash.slice("#room=".length)
   g.contentWindow.sessionStorage.removeItem("seat:"+room)

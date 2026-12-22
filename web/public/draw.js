@@ -60,23 +60,20 @@ export function cards(v) {
 }
 
 function face(c,images,life) {
-  const hand = c.key.startsWith("H")
-  const b = el("button","card "+c.color+(!hand && c.rest ? " rest":""))
-  const no = symbol("no",c.number)
-  if (hand) {
-    const pic = div("art",el("i","",c.dmg),el("b","",c.pow),el("em","",c.hp))
-    illustrate(pic,c.number,images)
-    b.append(pic,no)
-  } else if (life != null) {
-    b.append(symbol("role","リーダー"),symbol("stat",life),no)
-  } else {
-    b.append(no,el("span","power",el("small","","POW")," "+(c.pow ?? "?")+"/"+c.hp))
-  }
-  if (!hand) illustrate(b,c.number,images)
-  b.title = c.number+"　DMG "+c.dmg+"　POW "+(c.pow ?? "?")+
-    (life != null ? "　ライフ "+life : "　HP "+c.hp)+(c.rest ? "　レスト":"")
-  b.setAttribute("aria-label",b.title)
+  const rest = !c.key.startsWith("H") && c.rest
+  const b = el("button","card face "+c.color+(rest ? " rest":""))
+  const cost = c.support?.cost ?? c.mainCost
+  const power = c.pow ?? "?"
+  const health = life ?? c.hp ?? "?"
   b.dataset.key = c.key
+  b.dataset.number = c.number
+  illustrate(b,c.number,images)
+  b.append(symbol("no",c.number),symbol("damage",c.dmg ?? "?"),
+    el("span","power",power,symbol("slash","/"),symbol(life!=null?"life":"hp",health)))
+  if (cost>0) b.append(symbol("cost",cost))
+  b.setAttribute("aria-label",c.number+"　DMG "+c.dmg+"　POW "+power+
+    (life!=null ? "　ライフ " : "　HP ")+health+
+    (cost>0 ? "　チャクラ "+cost+"枚":"")+(rest?"　レスト":""))
   return b
 }
 
@@ -109,11 +106,13 @@ function sheet(side, enemy, state, images) {
   zone(5,2,face(side.leader,images,side.life))
   zone(6,2,div("card back deck",el("span","",el("small","","山札"),side.deck)))
   zone(7,2,label("除外",side.exile))
-  const summon = div("card summon",symbol("","登場"),el("small","","SP-001"))
+  const summon = div("card summon",div("no","登場",el("small","","SP-001")))
+  summon.setAttribute("role","img")
+  summon.setAttribute("aria-label","登場 SP-001"+(side.summonRest?" レスト":""))
   illustrate(summon,"SP-001",images)
   if (side.summonRest) {
     summon.classList.add("rest")
-    summon.append(el("small","","レスト"))
+    summon.append(el("small","restLabel","レスト"))
   }
   zone(5,3,summon)
   zone(6,3,label("トラッシュ",side.trash))
@@ -160,10 +159,10 @@ function hand(list,images) {
   const row = div("hand")
   list.forEach((c,i)=>{
     const node = face(c,images)
-    const delta = i-(list.length-1)/2
+    // Keep corners aligned when a large hand wraps onto another row.
+    const delta = list.length>7 ? 0 : i-(list.length-1)/2
     node.style.setProperty("--tilt",Math.max(-8,Math.min(8,delta*3))+"deg")
     node.style.setProperty("--shift",Math.min(1,delta*delta*.15)+"cqw")
-    node.style.setProperty("--gap",Math.max(-6,Math.min(-.55,92/list.length-12))+"cqw")
     row.append(node)
   })
   return row
@@ -175,11 +174,11 @@ export function draw(v,state) {
   const player = v.player === v.self.seat
   const info = v.actor===v.self.seat ? "あなたの手番" : "相手の手番"
   const focus = document.activeElement?.dataset
-  const offsets = Array.from(table.querySelectorAll(".field,.hand"),row=>row.scrollLeft)
+  const offsets = Array.from(table.querySelectorAll(".field"),row=>row.scrollLeft)
   table.replaceChildren(seat(v,v.other,"相手"),sheet(v.other,true,state,images),
     div("divider",info+(v.phase==="window"?"　／　"+(player?"あなた":"相手")+"の応答":"")),
     sheet(v.self,false,state,images),seat(v,v.self,"自分"),hand(state.hand,images))
-  Array.from(table.querySelectorAll(".field,.hand")).forEach((row,i)=>{row.scrollLeft=offsets[i] || 0})
+  Array.from(table.querySelectorAll(".field")).forEach((row,i)=>{row.scrollLeft=offsets[i] || 0})
   for (const b of table.querySelectorAll("button")) {
     const {key,pay} = b.dataset
     if (key && (state.source===key || state.targets.includes(key)) || pay!=null && state.cost.includes(+pay)) {
@@ -244,7 +243,7 @@ export function enlarge(activate) {
       if (item.classList.contains("red") || item.classList.contains("blue")) {
         b.classList.add(item.classList.contains("red")?"red":"blue")
       }
-      if (item.classList.contains("card")) illustrate(b,item.querySelector(".no")?.textContent,images)
+      if (item.dataset.number) illustrate(b,item.dataset.number,images)
       group.append(b)
     }
     list.append(el("h3","",title),group)
@@ -296,7 +295,7 @@ export function panel(v,state,buttons) {
   if (c) {
     const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?"自分だけに見える伏せ札":"選択中"),
       cardIdentity(c),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
-      (c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
+      (c.kind==="leader"?"　 ライフ "+(c.key==="L"?v.self:v.other).life:c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
     if (c.text) detail.append(div("",c.text))
     if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
     for (const key of state.targets) {
