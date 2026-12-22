@@ -74,6 +74,11 @@ async function solo() {
     "表向きの札の画像URL")
   check([...f.contentDocument.querySelectorAll("#table .summon")].every(b=>b.textContent.includes("SP-001")),
     "登場カードの番号")
+  const restedSummon=q(f,"#table .summon.rest"), summonBox=restedSummon.getBoundingClientRect()
+  check([...restedSummon.children].filter(c=>c.tagName!=="IMG").every(c=>{
+    const box=c.getBoundingClientRect()
+    return box.top>=summonBox.top-.5 && box.bottom<=summonBox.bottom+.5
+  }),"レストの登場カードの文字")
   // Fit two double-digit stats inside the band in both orientations.
   const sample=card(f,"xF0").cloneNode(true)
   sample.removeAttribute("data-key")
