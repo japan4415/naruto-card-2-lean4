@@ -36,3 +36,4 @@ import NarutoCard.Game.Premises
 import NarutoCard.Game.CombatProgress
 import NarutoCard.Effects.KO
 import NarutoCard.Game.SupportProgress
+import NarutoCard.Game.Payment
