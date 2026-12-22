@@ -71,6 +71,13 @@ function checkZoom(f,node) {
   zoom.querySelector("button").click()
   check(!zoom.open && !zoom.querySelector("img") && node.querySelector("img")===img,"画像の復帰")
 }
+function checkIdentity(f,name,number,attributes,traits,selector=".detail > .identity") {
+  const info=q(f,selector)
+  check(info?.querySelector(".tags").textContent===name+number &&
+    info.querySelector(".attributes span").textContent===attributes &&
+    info.querySelector(".traits span").textContent===traits,number+" のカード名・属性・特徴")
+  check(info.scrollWidth<=info.clientWidth,"カード名と属性の横幅")
+}
 const turn=f=>ready(f,"ターンを終える")
 const end=async f=>{
   click(f,"ターンを終える")
@@ -106,7 +113,18 @@ async function solo() {
     check(range.getBoundingClientRect().width<=power.getBoundingClientRect().width,"POWとHPの表示幅")
   }
   sample.remove()
+  card(f,"H2").click()
+  checkIdentity(f,"うちはイタチ","N-013","火 / 幻","うちは一族 / 暁")
+  card(f,"H3").click()
+  checkIdentity(f,"うちはサスケ","N-014","火 / 雷","うちは一族 / 鷹")
+  card(f,"H4").click()
+  checkIdentity(f,"うちはサスケ","N-015","雷","うちは一族")
+  card(f,"xL").click()
+  checkIdentity(f,"うずまきナルト","N-001","風","人柱力 / 木ノ葉隠れの里 / 第七班")
+  click(f,"選択を取り消す")
+  check(!q(f,".identity"),"選択解除後に前の属性が残る")
   click(f,"伏せ札を確認")
+  checkIdentity(f,"香燐","N-018","特","鷹")
   for(const node of [card(f,"H0"),card(f,"xF0"),card(f,"L"),q(f,".summon.rest")]) checkZoom(f,node)
   check(ready(f,"パスする") && card(f,"S0").classList.contains("picked"),"拡大後の選択の維持")
   for(const node of [card(f,"S0"),q(f,".deck"),q(f,".energy")])
@@ -132,6 +150,17 @@ async function solo() {
     await until(()=>turn(f) && first?.seq===2,"検証用の初手")
     submitted.length=0
   }
+  await ordered()
+  card(f,"H1").click()
+  click(f,"登場させる")
+  await until(()=>turn(f) && card(f,"F0"),"対象用の登場")
+  card(f,"H1").click()
+  click(f,"今すぐ発動")
+  card(f,"F0").click()
+  checkIdentity(f,"秋道チョウジ","N-002","体","木ノ葉隠れの里 / 第十班")
+  checkIdentity(f,"波風ミナト","N-007","特","木ノ葉隠れの里 / 五影",".targetInfo .identity")
+  card(f,"F0").click()
+  check(!q(f,".targetInfo") && submitted.length===1,"対象解除と表示だけの操作")
   await ordered()
   card(f,"H2").click()
   click(f,"選択を取り消す")
@@ -210,7 +239,8 @@ async function solo() {
   check(!card(f,"H0").querySelector("img"),"画像エラー直後の再取得")
   check(card(f,"H0").innerText.includes(number),"画像エラー時のカード番号")
   check(card(f,"H0").querySelector(".art").innerText===stats,"画像エラー時の数値")
-  check(ready(f,"選択を取り消す"),"画像エラー時の選択操作")
+  check(ready(f,"選択を取り消す") && q(f,".attributes span") && q(f,".traits span"),
+    "画像エラー時の選択操作と属性")
   return "伏せ札の種類によらず先攻の表示が一致。画像の再利用と取得失敗後の操作を確認"
 }
 
@@ -242,6 +272,7 @@ async function pair() {
   check(!card(h,"xS0") && !card(g,"S0").querySelector("img"),"発動前の伏せ札")
   check(context(h,card(h,"H0")) && q(h,"#zoom").open,"ホストの画像確認")
   click(g,"伏せ札を確認")
+  checkIdentity(g,"香燐","N-018","特","鷹")
   click(g,'#table [data-pay="2"]')
   click(g,"発動する")
   await until(()=>ready(h,"パスする"),"ホストに発動を反映")
@@ -259,6 +290,8 @@ async function pair() {
     check(sheet.querySelectorAll(".energy").length===4 &&
       sheet.querySelector(".row3.col2 .back"),"支払い位置")
   }
+  card(h,"xS0").click()
+  checkIdentity(h,"香燐","N-018","特","鷹")
   click(h,"パスする")
   await until(()=>ready(g,"パスする"),"優先権")
   click(g,"パスする")

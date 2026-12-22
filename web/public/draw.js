@@ -259,6 +259,20 @@ export function enlarge(activate) {
   $("#wide").scrollTop=0
 }
 
+// Only cards in this seat's current view can contribute printed information.
+function cardIdentity(c) {
+  const title = div("tags "+c.color,c.name || c.number)
+  if (c.name) title.append(el("small","",c.number))
+  const identity = div("identity",title)
+  const labels = div("cardLabels")
+  for (const [label,cls,values] of [["属性","attributes",c.attributes],["特徴","traits",c.traits]]) {
+    if (!Array.isArray(values) || !values.length) continue
+    labels.append(div(cls,el("small","",label),symbol("",values.join(" / "))))
+  }
+  if (labels.childElementCount) identity.append(labels)
+  return identity
+}
+
 export function panel(v,state,buttons) {
   const {selected:c,heading,description,hint,payment,ready} = state
   const list = cards(v)
@@ -281,10 +295,14 @@ export function panel(v,state,buttons) {
       (a.targets?.length?" → "+a.targets.join("、"):"")+(a.against!=null?" → 発動 "+(a.against+1):"")))))
   if (c) {
     const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?"自分だけに見える伏せ札":"選択中"),
-      div("tags "+c.color,c.number),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
+      cardIdentity(c),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
       (c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
     if (c.text) detail.append(div("",c.text))
     if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
+    for (const key of state.targets) {
+      const target = list.find(card=>card.key===key)
+      if (target) detail.append(div("targetInfo",div("hint","対象"),cardIdentity(target)))
+    }
     if (payment != null) detail.append(div("accent","チャクラ　"+state.cost.length+" / "+payment+" 枚を選択中"))
     children.push(detail)
   }
