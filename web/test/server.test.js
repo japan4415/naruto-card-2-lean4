@@ -31,7 +31,23 @@ test("one-use invitations and role-specific signaling", async t => {
     assert.equal(result.status,status)
     return result.json()
   }
+  const listing={mode:"deal",hostSeat:1,starter:1}
+  const first=await post({op:"create",listing})
+  await post({op:"cancel",room:first.room,secret:first.invite},403)
+  await post({op:"cancel",room:first.room,secret:first.secret})
+  await post({op:"join",room:first.room,secret:first.invite},403)
+  assert.deepEqual(await post({op:"list"}),[])
+  const open=await post({op:"create",listing})
+  const rows=await post({op:"list"})
+  assert.equal(rows.length,1)
+  assert.deepEqual(Object.keys(rows[0]).sort(),["hostSeat","mode","name","room","starter"])
+  assert.equal(rows[0].room,open.room)
+  await post({op:"enter",room:open.room})
+  await post({op:"enter",room:open.room},409)
+  await post({op:"join",room:open.room,secret:open.invite},403)
+  assert.deepEqual(await post({op:"list"}),[])
   const host=await post({op:"create"})
+  await post({op:"enter",room:host.room},409)
   const {room,invite}=host
   await post({op:"join",room,secret:"wrong"},403)
   const guest=await post({op:"join",room,secret:invite})

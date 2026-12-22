@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {admit,seatFor,token,parseSignal} from "../src/protocol.ts"
+import {admit,seatFor,token,parseSignal,settings} from "../src/protocol.ts"
 
 test("one invitation, a separate guest seat and an absolute expiry",()=>{
   const invite=token()
@@ -24,6 +24,30 @@ test("one invitation, a separate guest seat and an absolute expiry",()=>{
   room.expires=Date.now()
   assert.equal(admit(room,"resume",guest,"b"),null)
   assert.equal(seatFor(room,room.host,"a"),null)
+})
+
+test("a listed seat can be claimed once, through the list or an invitation",()=>{
+  const invite=token(), listing=token()
+  const room={host:token(),hostPlayer:"host",invite,listing,expires:Date.now()+60000}
+  assert.equal(admit({...room,listing:undefined},"enter",undefined,"other"),null)
+  assert.equal(admit(room,"enter",undefined,"host"),null)
+  const byLink={...room}
+  assert.ok(admit(byLink,"join",invite,"guest"))
+  assert.equal(admit(byLink,"enter",undefined,"other"),null)
+  const key=admit(room,"enter",undefined,"guest")
+  assert.ok(key && key!==invite)
+  assert.equal(room.listing,undefined)
+  assert.equal(admit(room,"join",invite,"other"),null)
+  assert.equal(admit(room,"enter",undefined,"other"),null)
+  assert.equal(admit(room,"resume",key,"guest"),key)
+})
+
+test("public match options are limited to the two seats and supported starting positions",()=>{
+  const game={mode:"deal",hostSeat:0,starter:1}
+  assert.deepEqual(settings({...game,name:"ignored",invite:"ignored"}),game)
+  assert.deepEqual(settings({...game,mode:"scene"}),{mode:"scene",hostSeat:0,starter:0})
+  for(const input of [null,{},1,{...game,mode:"ordered"},{...game,starter:"1"},{...game,hostSeat:2}])
+    assert.equal(settings(input),null)
 })
 
 test("signaling filters roles, size, payload and transport settings",()=>{

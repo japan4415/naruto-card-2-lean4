@@ -13,9 +13,19 @@ export function parseSignal(seat:Seat, raw:unknown) {
   return {type:m.type as "offer"|"answer",id:m.id,sdp:m.sdp as string}
 }
 
+export type Settings={mode:"deal"|"scene",hostSeat:0|1,starter:0|1}
+
+export function settings(value:unknown):Settings|null {
+  if(!value || typeof value!=="object") return null
+  const {mode,hostSeat,starter}=value as Partial<Settings>
+  if(mode!=="deal" && mode!=="scene" || hostSeat!==0 && hostSeat!==1 || starter!==0 && starter!==1) return null
+  return {mode,hostSeat,starter:mode==="scene"?0:starter}
+}
+
 export interface Room {
   host:string
   hostPlayer:string
+  listing?:string
   invite?:string
   guest?:string
   guestPlayer?:string
@@ -30,12 +40,15 @@ export function seatFor(room:Room,key:string,player:string|null):Seat|null {
 }
 
 export function admit(room:Room, op:string, secret:unknown, player:string) {
-  if (!player || !room.hostPlayer || !isToken(secret) || room.expires<=Date.now()) return null
-  if(op==="join" && room.invite===secret) {
+  if (!player || !room.hostPlayer || room.expires<=Date.now()) return null
+  const invited=op==="join" && isToken(secret) && room.invite===secret
+  const matched=op==="enter" && room.listing && player!==room.hostPlayer
+  if(room.invite && !room.guest && (invited || matched)) {
     delete room.invite
+    delete room.listing
     room.guest=token()
     room.guestPlayer=player
     return room.guest
   }
-  return op==="resume" && seatFor(room,secret,player)==="guest" ? secret : null
+  return op==="resume" && isToken(secret) && seatFor(room,secret,player)==="guest" ? secret : null
 }
