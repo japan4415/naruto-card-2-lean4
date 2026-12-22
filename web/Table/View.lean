@@ -54,6 +54,33 @@ def supportInfo (s : Support) : Json :=
   Json.mkObj [("cost", toJson s.cost), ("target", .str target), ("timing", .str timing),
     ("effect", .str (String.intercalate "・" (s.ops.map opsText)))]
 
+def rulesText (d : CardDef) : String := Id.run do
+  if let some a := d.main then
+    let effect := match a.effect with
+      | .boost n => s!"自分のキャラクター1枚のPOW +{n}"
+      | .cycle .top => "1枚引き、手札1枚を山札の上へ"
+      | .cycle .exile => "1枚引き、手札1枚を除外"
+      | .readySummon n => s!"キャラクター{n}枚以下なら登場カードを起こす"
+    return s!"起動メイン（{a.cost}枚） {effect}"
+  if let some ex := d.ex then
+    let effect := match ex.onEntry with
+      | .twin => "山札かトラッシュから同じカードを探す"
+      | .block => "対象1枚の次のターンの攻撃を封じる"
+    let cond := if ex.minimumPower == 0 then "2枚" else s!"POW {ex.minimumPower}以上を2枚"
+    let haste := if d.hasteAt == some 0 then "速攻。" else ""
+    return s!"EX条件　{cond}。{haste}{effect}"
+  if let some (power, effect) := d.singleEX then
+    let cond := if power == 0 then "1枚" else s!"POW {power}以上を1枚"
+    let text := match effect with
+      | .named name => s!"山札かトラッシュから「{name}」を探す"
+      | .reveal => "山札の上を公開し、EX以外なら登場"
+    return s!"EX条件　{cond}。{text}"
+  if let some trait := d.lockIfRevealed then
+    return s!"登場時に対象を選ぶ。山札の上を公開し、「{trait}」なら次のターンの攻撃を封じる"
+  if d.inspectAfterSupport then return "解決時に山札の上を確認し、上か下に置く"
+  if let some n := d.hasteAt then return if n == 0 then "速攻" else s!"POW {n}以上で速攻"
+  return ""
+
 -- The keys below name visible positions within one seat's current frame.
 -- The host pairs them with match, seat and sequence. No CardId is serialized.
 def card (g : GameState) (c : CardId) (key : String) : Json := Id.run do
@@ -66,6 +93,7 @@ def card (g : GameState) (c : CardId) (key : String) : Json := Id.run do
     ("color", toJson d.colors.head?), ("kind", .str kind), ("pow", toJson power),
     ("dmg", toJson (d.offense.map Offense.dmg)), ("hp", toJson (d.hp.map (· - u.wounds))),
     ("rest", toJson (u.orientation == .rested)), ("blocked", toJson (u.blockedTurn == some g.turn.number)),
+    ("text", .str (rulesText d)), ("minimum", toJson ((d.ex.map EXCondition.minimumPower).orElse fun _ => d.singleEX.map Prod.fst)),
     ("mainCost", toJson (d.main.map Ability.cost)), ("single", toJson d.singleEX.isSome),
     ("support", (d.support.map supportInfo).getD .null)]
 
@@ -73,6 +101,39 @@ def fieldKey (g : GameState) (viewer : Seat) (c : CardId) : String :=
   let side := if viewer == c.owner then "" else "x"
   if c == (Practice.cfg.roster c.owner).leader then side ++ "L"
   else side ++ "F" ++ toString (((g.board c.owner).zones .field).idxOf c)
+
+-- Evaluate public targets only. Never run hidden draws, searches or follow-up effects for hints.
+def hints (t : TableState) (p : Seat) : Json := Id.run do
+  let g := t.game
+  if g.control.player g.turn != some p then return Json.mkObj []
+  let e := Edit.begin Practice.cfg g.board
+  let w : Window := match g.control with
+    | .window w => w
+    | _ => { attack := none, priority := p }
+  let own := (g.board p).zones .field
+  let other := (g.board p.other).zones .field
+  let key := fieldKey g p
+  let attacks := ((Practice.cfg.roster p).leader :: own).map fun c =>
+    let issue := match (e.declare g.turn c (Practice.cfg.roster p.other).leader).eval with
+      | .ok _ => "" | .illegal msg | .unresolved msg | .unsupported msg => msg
+    (key c, Json.str issue)
+  let supports := ((g.board p).zones .hand ++ (g.board p).zones .support).filterMap fun c => do
+    let s ← (Practice.cfg.card c).bind CardDef.support
+    let k := if ((g.board p).zones .hand).contains c then "H" ++ toString (((g.board p).zones .hand).idxOf c)
+      else "S" ++ toString ((t.rows p).idxOf (some c))
+    let valid := fun ts idx => (e.checkTargets w ⟨c, [], ts, idx⟩ s.targets).eval == .ok ()
+    let options := (own ++ other).filter fun x => valid [x] none
+    let issue := if w.pending.any (fun a => a.reply.card == c) then "発動済みです。"
+      else if !(e.sources g.turn p).contains c then "相手の手番には伏せた札から発動します。"
+      else if !Edit.timing g.turn w s then "今は発動のタイミングではありません。"
+      else if !e.offer g.turn w s then "表向きのチャクラが足りません。"
+      else if s.targets == .opponentSupport && !valid [] (w.pending.head?.map Activation.serial) then
+        "無効にできる相手の発動がありません。"
+      else if !e.targetExists s.targets then "対象にできるキャラクターがいません。"
+      else ""
+    return (k, Json.mkObj [("issue", .str issue), ("targets", toJson (options.map key))])
+  return Json.mkObj [("support", Json.mkObj supports),
+    ("attack", if g.control == .phase .main then Json.mkObj attacks else Json.mkObj [])]
 
 def sideView (t : TableState) (viewer p : Seat) : Json :=
   let g := t.game
@@ -125,7 +186,7 @@ def view (t : TableState) (p : Seat) (events : List Event := []) : Json :=
   Json.mkObj [("seq", toJson t.seq), ("windowStart", toJson t.windowStart), ("turn", toJson g.turn.number),
     ("actor", toJson (seat g.turn.actor)), ("player", toJson ((g.control.player g.turn).map seat)),
     ("phase", .str (phase g.control)), ("winner", toJson winner),
-    ("attack", toJson line), ("pending", toJson pending), ("events", toJson (events.map eventText)),
+    ("hints", hints t p), ("attack", toJson line), ("pending", toJson pending), ("events", toJson (events.map eventText)),
     ("self", sideView t p p), ("other", sideView t p p.other)]
 
 end Table

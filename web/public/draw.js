@@ -144,6 +144,10 @@ export function draw(v,state) {
       b.append(symbol("check","✓"))
       b.setAttribute("aria-pressed","true")
     }
+    if (state.options.includes(key) || (pay!=null && state.payment)) {
+      b.classList.add("candidate")
+      b.setAttribute("aria-label", b.getAttribute("aria-label")+(pay!=null?" 支払い候補":" 対象候補"))
+    }
     if (v.attack?.[1] === key && key) b.classList.add("target")
     if ((key && key===focus?.key) || (pay!=null && pay===focus?.pay)) b.focus({preventScroll:true})
   }
@@ -186,9 +190,10 @@ export function panel(v,state,buttons) {
     div("",(a.index+1)+"　"+a.number+(a.negated?"　無効":"　解決待ち")+
       (a.targets?.length?" → "+a.targets.join("、"):"")+(a.against!=null?" → 発動 "+(a.against+1):"")))))
   if (c) {
-    const detail = div("block detail",div("hint",c.key.startsWith("S")?"自分だけに見える伏せ札":"選択中"),
+    const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?"自分だけに見える伏せ札":"選択中"),
       div("tags "+c.color,c.number),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
       (c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
+    if (c.text) detail.append(div("",c.text))
     if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
     if (payment != null) detail.append(div("accent","チャクラ　"+state.cost.length+" / "+payment+" 枚を選択中"))
     children.push(detail)

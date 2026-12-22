@@ -1,6 +1,7 @@
 import { signal, link } from "./rtc.js"
 import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards } from "./draw.js"
+import { placement, targets } from "./guide.js"
 
 const $ = s => document.querySelector(s)
 const status = message => $("#status").textContent = message
@@ -19,6 +20,7 @@ const reasons = {
   "support timing or cost":"発動のタイミングかチャクラの枚数を確認してください。",
   "already used":"このターンはすでに使用しました。","chakra":"表のチャクラを必要枚数選んでください。",
   "multiple support resolution order":"複数のサポートの解決順が未確定です。",
+  "attack prohibited":"このターンは攻撃を封じられています。",
   "first attack with haste":"最初のターンの速攻は裁定待ちです。","input":"対象か操作できる席を確認してください。",
   "first personal turn":"自分の2ターン目から回復できます。",
   "summon rested":"登場カードが横向きです。次の自分のターンに起きます。",
@@ -50,8 +52,11 @@ function render() {
   const play = ready && mine && !frame.opening
   const main = play && v.phase==="main"
   const inHand = c?.key.startsWith("H")
-  const canSet = main && inHand && !!c.support
-  const canSummon = main && inHand && c.kind==="normal"
+  const place=placement(v,c)
+  const canSet=main && place.slots && !ui.kind
+  const canSummon=main && place.field && !ui.kind
+  const issue=v.hints.support?.[c?.key]?.issue
+  const options=play?targets(v,c,ui.kind):[]
   const buttons = []
   const add = (...args) => buttons.push(args)
   const confirm = (label,kind,disabled=false,extra={})=>add(label,()=>send(kind,extra),"primary",disabled)
@@ -60,7 +65,7 @@ function render() {
   let description = mine ? (v.phase==="window"?"あなたが応答できます":"あなたの操作です") : "相手の操作を待っています"
   let hint = ""
   if (play && !c && v.phase==="window") {
-    const available = v.self.support.find(slot=>slot && !slot.up)
+    const available = v.self.support.find(slot=>slot && !slot.up && !v.hints.support[slot.face.key]?.issue)
     if (available) {
       hint="伏せ札を選び、使うチャクラにチェックを付けます。"
       add("伏せ札を確認",()=>select(available.face.key),"primary")
@@ -77,7 +82,7 @@ function render() {
   } else if (play) {
     if (v.choice) {
       description=prompts[v.choice.kind]
-      if (["top","exile","block"].includes(v.choice.kind)) confirm("決定する","card",!c)
+      if (["top","exile","block"].includes(v.choice.kind)) confirm("決定する","card",!options.includes(c?.key))
       if (v.choice.kind==="inspect") {confirm("上に残す","top");add("下に送る",()=>send("bottom"))}
       if (v.choice.kind==="search") {
         for (const o of v.choice.options) add((o.deck?"山札":"トラッシュ")+"　"+o.number,()=>send("search",{index:o.index}))
@@ -94,28 +99,39 @@ function render() {
       confirm("発動する","support",ui.cost.length!==payment(c) || (needs && count!==1) ||
         (type==="activation" && index==null),{index,windowStart:index==null?null:v.windowStart})
     } else if (ui.kind==="attack") {
-      hint="相手のリーダーかレスト中のキャラクターを選びます。"
+      const target=cards(v).find(x=>x.key===ui.targets[0])
+      hint=!target?"相手のリーダーかレスト中のキャラクターを選びます。":
+        target.number+" に攻撃　"+(target.kind==="leader"?"DMG "+c.dmg:"POW "+(c.pow??"未確定")+" ／ 残りHP "+target.hp)
       confirm("攻撃する","attack",!ui.targets.length)
     } else if (ui.kind==="ex") {
       const n=c.single?1:2
-      hint="自分の前列から"+n+"枚を選びます。"
+      hint=options.length<n?"条件を満たす札が前列に足りません。":"自分の前列から"+n+"枚を選びます。"
       confirm("EX登場","ex",ui.targets.length!==n)
     } else if (ui.kind==="main") {
       hint=payment(c)?"強化する自分のキャラクターとチャクラを選びます。":"1枚引き、手札から1枚を山札の上に戻します。"
       confirm("起動する","main",ui.cost.length!==payment(c) || (payment(c)>0 && !ui.targets.length))
     } else if (c && !c.key.startsWith("x")) {
-      if (canSummon) confirm("登場させる","summon")
+      if (main && inHand && c.kind==="normal") confirm("登場させる","summon",!canSummon)
       if (canSet) add("伏せてセット",()=>send("set"))
       if (main && inHand && c.kind==="ex") add("EX登場を選ぶ",()=>pick("ex"),"primary")
-      if (c.support && (inHand || c.key.startsWith("S"))) add("今すぐ発動",()=>pick("support"))
+      if (c.support && (inHand || c.key.startsWith("S"))) {
+        add("今すぐ発動",()=>pick("support"),"",!!issue)
+        hint=issue || ""
+      }
       if (main && /^(F|L)/.test(c.key)) {
-        add("攻撃先を選ぶ",()=>pick("attack"),"primary",c.rest)
+        const attackIssue=v.hints.attack[c.key]
+        if (attackIssue) hint=reasons[attackIssue] || "この札は攻撃できません。"
+        add("攻撃先を選ぶ",()=>pick("attack"),"primary",!!attackIssue)
         if (c.kind==="leader") {
           add("起動メイン",()=>pick("main"))
           add("チャクラを回復",()=>send("recharge"),"",c.rest)
         }
       }
-      if (canSet) hint="前列に置くと登場。セットする場合は空き枠を選べます。"
+      if (main && inHand && c.kind==="normal") {
+        if (!canSummon) hint+=reasons["summon rested"]
+        if (c.support && !canSet) hint+="サポートに空き枠がありません。"
+        if (canSet && !hint) hint="セットする場合は空き枠を選べます。"
+      }
     } else if (main) {
       hint="手札を選んで登場・セット。攻撃はリーダーか前列の札から選べます。"
       confirm("ターンを終える","end")
@@ -130,7 +146,7 @@ function render() {
     },"quiet")
   }
   if (c) add("選択を取り消す",cancel,"quiet")
-  const state = {...ui,selected:c,canSet,canSummon,heading,description,hint,ready,payment:payment(c),hand}
+  const state = {...ui,selected:c,canSet,canSummon,options,heading,description,hint,ready,payment:payment(c),hand}
   draw(v,state)
   panel(v,state,buttons)
   const logs = frame.history.toReversed().map(item=>{
@@ -229,10 +245,18 @@ function select(key) {
   tell("")
   const v=frame.view, c=selected()
   if (c && ui.source!==key && /^(x?[FL])/.test(key) && ownTurn() && !v.choice) {
-    if (!ui.kind && /^[LF]/.test(c.key) && key.startsWith("x") && v.phase==="main") ui.kind="attack"
+    if (!ui.kind && /^[LF]/.test(c.key) && key.startsWith("x") && v.phase==="main") {
+      const reason=v.hints.attack[c.key]
+      if (reason) return tell(reasons[reason] || "この札は攻撃できません。")
+      ui.kind="attack"
+    }
     if (["attack","main","support","ex"].includes(ui.kind)) {
       const max = ui.kind==="ex" ? (c.single?1:2) :
         ui.kind!=="support" ? 1 : ({none:0,activation:0,rested:2}[c.support.target] ?? 1)
+      if (!targets(v,c,ui.kind).includes(key)) {
+        render()
+        return tell("この札は対象に選べません。")
+      }
       if (max>0) {
         ui.targets=toggle(ui.targets,key).slice(-max)
         render()
@@ -242,7 +266,7 @@ function select(key) {
   }
   ui=fresh()
   ui.source=key
-  if (key.startsWith("S") && !v.choice && ownTurn()) ui.kind="support"
+  if (key.startsWith("S") && !v.choice && ownTurn() && v.hints.support?.[key]?.issue==="") ui.kind="support"
   render()
 }
 
@@ -258,8 +282,8 @@ function activate(target) {
     if (n) { ui.cost=toggle(ui.cost,+pay).slice(-n);render() }
     else tell("先に発動する札か起動メインを選んでください。")
   } else if (key) select(key)
-  else if (zone && ownTurn() && c?.key.startsWith("H") && !frame.opening) {
-    if (zone==="field" && c.kind==="normal") send("summon")
+  else if (zone && ownTurn() && frame.view.phase==="main" && c?.key.startsWith("H") && !frame.opening && !ui.kind) {
+    if (zone==="field" && c.kind==="normal" && !frame.view.self.summonRest) send("summon")
     if (zone==="field" && c.kind==="ex") {ui.kind="ex";render()}
     if (zone.startsWith("slot") && c.support) send("set",{slot:Number(zone.slice(4))})
   }
@@ -288,10 +312,11 @@ table.onpointermove=e=>{
     ghost.tabIndex=-1
     b.parentNode.append(ghost)
     drag.ghost=ghost
-    if(b.dataset.key.startsWith("H") && ownTurn() && !frame.opening) {
-      for(const zone of table.querySelectorAll("[data-empty]"))zone.classList.add("drop")
-      table.querySelector("[data-zone=field]").classList.add("drop")
-    }
+    const source=cards(frame.view).find(c=>c.key===b.dataset.key)
+    const place=placement(frame.view,source)
+    for (const zone of table.querySelectorAll("[data-empty]")) zone.classList.toggle("drop",place.slots)
+    table.querySelector("[data-zone=field]").classList.toggle("drop",place.field)
+    for(const key of targets(frame.view,source,"attack")) table.querySelector('[data-key="'+key+'"]').classList.add("candidate")
   }
   drag.ghost.style.left=e.clientX-dx+"px"
   drag.ghost.style.top=e.clientY-dy+"px"
@@ -317,17 +342,23 @@ table.onpointerup=e=>{
   const zone=target?.closest("[data-zone]")?.dataset.zone
   const slot=target?.closest("[data-empty]")?.dataset.empty
   if(ownTurn() && frame.view.phase==="main" && !frame.opening) {
-    if(source.startsWith("H") && (zone==="field" || target?.closest(".field[data-zone]"))){
+    const place=placement(frame.view,cards(frame.view).find(c=>c.key===source))
+    if(place.field && (zone==="field" || target?.closest(".field[data-zone]"))){
       select(source)
       if(selected().kind==="ex"){ui.kind="ex";render()} else send("summon")
       return
     }
-    if(source.startsWith("H") && slot!=null){
+    if(place.slots && slot!=null){
       select(source)
       if(selected().support) send("set",{slot:+slot})
       return
     }
-    if(/^[LF]/.test(source) && /^x[LF]/.test(key)) {select(source);select(key);return}
+    if(/^[LF]/.test(source) && targets(frame.view,{key:source},"attack").includes(key)) {
+      ui=fresh()
+      select(source)
+      select(key)
+      return
+    }
   }
   cancel()
 }

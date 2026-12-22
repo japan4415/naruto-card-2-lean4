@@ -1,5 +1,5 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/3:demo-2026-12:fixture/1:defender-first"
+export const version = "table/4:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
 const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
