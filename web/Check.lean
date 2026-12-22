@@ -21,6 +21,13 @@ open Table NarutoCard
   let both := syncRow row [b, a] (some 3)
   syncRow both [a] none == row && both[0]? == some (some b) && both[3]? == some (some a)
 
+#guard
+  let cs := (List.range 9).map (fun i => CardId.mk Seat.first (i+7))
+  let row := syncFront [] cs
+  let after := syncFront row (cs.drop 1)
+  row.length == 9 && after.head? == some none && after.drop 1 == row.drop 1 &&
+    syncFront after cs.reverse == row
+
 /-- Publish native results alongside the local test page, never a running match. -/
 def main : IO Unit := do
   let mut cases := #[]

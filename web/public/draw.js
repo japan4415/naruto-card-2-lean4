@@ -58,7 +58,16 @@ function sheet(side, enemy, state) {
     grid.append(item)
     return item
   }
-  const field = place(0,1,div("field",...side.field.map(c=>face(c))),6)
+  const field = place(0,1,div("field"),6)
+  field.dir=enemy?"rtl":"ltr"
+  // Keep the first positions near the middle, add further slots at the edge.
+  for(const [i,card] of side.field.entries()) {
+    // A public slot can never exceed the number of cards in the practice deck.
+    const slot=Number.isInteger(card.position) && card.position>=0 && card.position<30 ? card.position : i
+    const position=[2,3,1,4,0,5][slot] ?? slot
+    while(field.children.length<=position) field.append(div("fieldSlot"))
+    field.children[position].append(face(card))
+  }
   field.setAttribute("role","group")
   field.setAttribute("aria-label",(enemy?"相手":"自分")+"のキャラクターエリア")
   if (!enemy) field.dataset.zone = "field"
@@ -132,11 +141,11 @@ export function draw(v,state) {
   const player = v.player === v.self.seat
   const info = v.actor===v.self.seat ? "あなたの手番" : "相手の手番"
   const focus = document.activeElement?.dataset
-  const scroll = $(".hand")?.scrollLeft || 0
+  const offsets = Array.from(table.querySelectorAll(".field,.hand"),row=>row.scrollLeft)
   table.replaceChildren(seat(v,v.other,"相手"),sheet(v.other,true,state),
     div("divider",info+(v.phase==="window"?"　／　"+(player?"あなた":"相手")+"の応答":"")),
     sheet(v.self,false,state),seat(v,v.self,"自分"),hand(state.hand))
-  $(".hand").scrollLeft = scroll
+  Array.from(table.querySelectorAll(".field,.hand")).forEach((row,i)=>{row.scrollLeft=offsets[i] || 0})
   for (const b of table.querySelectorAll("button")) {
     const {key,pay} = b.dataset
     if (key && (state.source===key || state.targets.includes(key)) || pay!=null && state.cost.includes(+pay)) {
@@ -164,9 +173,54 @@ export function draw(v,state) {
     const mid = (y+b)/2
     line.setAttribute("d",`M${x} ${y} C${x} ${mid} ${a} ${mid} ${a} ${b}`)
   }
+  for (const n of ends||[]) {
+    if (n?.closest(".field")) {
+      const row=n.closest(".field"), box=row.getBoundingClientRect(), rect=n.getBoundingClientRect()
+      if (rect.left<box.left || rect.right>box.right) row.scrollLeft+=rect.left+rect.width/2-box.left-box.width/2
+    }
+  }
   arrow()
   window.onresize = arrow
   for (const node of table.querySelectorAll(".field")) node.onscroll = arrow
+}
+
+// Build the large controls solely from this seat's currently visible, actionable elements.
+export function enlarge(activate) {
+  const list=$("#positions")
+  list.replaceChildren()
+  const shown=new Set()
+  function row(title,selector) {
+    const choices=Array.from(document.querySelectorAll(selector)).filter(item=>!shown.has(item))
+    if(!choices.length) return
+    const group=div("wideRow")
+    for (const item of choices) {
+      shown.add(item)
+      const side=item.classList.contains("candidate") && item.dataset.key ?
+        (item.dataset.key.startsWith("x")?"相手　":"自分　"):""
+      const name=item.dataset.zone==="field"?"前列に登場":side+item.getAttribute("aria-label")
+      const b=button(name,()=>{
+        $("#wide").close()
+        if (item.isConnected) activate(item)
+      },item.classList.contains("candidate")?"candidate":"")
+      if(item.classList.contains("picked")) {
+        b.setAttribute("aria-pressed","true")
+        b.prepend("✓ ")
+      }
+      if (item.classList.contains("red") || item.classList.contains("blue")) {
+        b.classList.add(item.classList.contains("red")?"red":"blue")
+      }
+      group.append(b)
+    }
+    list.append(el("h3","",title),group)
+  }
+  row("対象・支払いの候補","#table .candidate")
+  row("置き場","#table .drop[data-zone]")
+  row("手札",".hand button")
+  row("自分の場",'.sheet [data-key]:not([data-key^="x"])')
+  row("自分のチャクラ",".sheet [data-pay]")
+  row("相手の公開札",'.sheet [data-key^="x"]')
+  $("#wide").showModal()
+  $("#wide").scrollTop=0
 }
 
 export function panel(v,state,buttons) {
@@ -180,7 +234,7 @@ export function panel(v,state,buttons) {
       const leader = to.kind==="leader"
       const life = (to.key==="L"?v.self:v.other).life
       children.push(div("block attack",div("hint","攻撃中"),
-        div("tags "+from.color,from.number+"　→　"+(leader?"リーダー":to.number)),
+        div("tags "+from.color,from.number+"　→　"+to.number+(leader?" リーダー":to.rest?" レスト":"")),
         div("accent","追加の効果がなければ"),
         div("hint",leader ? "DMG "+from.dmg+"　／　ライフ "+life+" → "+Math.max(0,life-from.dmg) :
           "POW "+(from.pow ?? "未確定")+"　／　残りHP "+to.hp)))

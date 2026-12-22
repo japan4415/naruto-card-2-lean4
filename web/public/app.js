@@ -1,6 +1,6 @@
 import { signal, link } from "./rtc.js"
 import { engine, Match, delivery } from "./host.js"
-import { draw, panel, cards } from "./draw.js"
+import { draw, panel, cards, enlarge } from "./draw.js"
 import { placement, targets } from "./guide.js"
 
 const $ = s => document.querySelector(s)
@@ -139,14 +139,21 @@ function render() {
     if (v.phase==="window") add("パスする",()=>send("pass"))
   }
   if (c && inHand && !ui.kind && !v.choice && hand.length > 1) {
-    add("手札の左端へ",()=>{
-      hand=[c,...hand.filter(other=>other.key!==c.key)]
-      handOrder[v.self.seat]=hand.map(card=>card.number)
-      cancel()
-    },"quiet")
+    const i=hand.findIndex(other=>other.key===c.key)
+    for(const step of [-1,1]) {
+      if (!hand[i+step]) continue
+      add(step<0?"左に移す":"右に移す",()=>{
+        hand.splice(i+step,0,...hand.splice(i,1))
+        handOrder[v.self.seat]=hand.map(card=>card.number)
+        render()
+      },"quiet")
+    }
   }
   if (c) add("選択を取り消す",cancel,"quiet")
   const state = {...ui,selected:c,canSet,canSummon,options,heading,description,hint,ready,payment:payment(c),hand}
+  if ($("#wide").open) $("#wide").close()
+  $("#positions").replaceChildren()
+  $("#expand").disabled=!ready
   draw(v,state)
   panel(v,state,buttons)
   const logs = frame.history.toReversed().map(item=>{
@@ -198,6 +205,9 @@ function localFrame(seat,f) {
   if (f.opening ? seat===0 && !f.ready : seat===(v.player ?? v.actor)) receive(f)
 }
 function reset() {
+  release()
+  $("#wide").close()
+  $("#positions").replaceChildren()
   disconnect?.()
   disconnect=undefined
   match?.runtime.close()
@@ -288,6 +298,8 @@ function activate(target) {
     if (zone.startsWith("slot") && c.support) send("set",{slot:Number(zone.slice(4))})
   }
 }
+$("#expand").onclick=()=>{ if (frame && connected && !sending) enlarge(activate) }
+$("#collapse").onclick=()=>$("#wide").close()
 table.onclick=e=>{if(!ignoreClick)activate(e.target)}
 function release() {
   drag?.ghost?.remove()
@@ -363,10 +375,11 @@ table.onpointerup=e=>{
   cancel()
 }
 document.addEventListener("keydown",e=>{
-  if($("dialog[open]"))return
-  if(e.key==="Escape"){release();cancel()}
-  if(!e.key.startsWith("Arrow") || !table.contains(e.target))return
-  const list=Array.from(table.querySelectorAll("button"))
+  const modal=$("dialog[open]")
+  if(modal && modal!==$("#wide"))return
+  if(!modal && e.key==="Escape"){release();cancel()}
+  if(!e.key.startsWith("Arrow") || !(modal || $("main")).contains(e.target))return
+  const list=Array.from((modal || $("main")).querySelectorAll("button:enabled"))
   const i=list.indexOf(e.target)
   if(i<0)return
   e.preventDefault()
@@ -397,6 +410,7 @@ function showLobby() {
   lobby.showModal()
 }
 function waiting() {
+  $("#expand").disabled=true
   $("#table").replaceChildren("相手との接続を待っています。")
   $("#curve").removeAttribute("d")
   $("#panel").replaceChildren()
