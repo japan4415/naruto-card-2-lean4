@@ -16,7 +16,7 @@ def conclude (cfg : Config) (b : Board) (c : Control) : Plan Control :=
 def rules (cfg : Config) (s : GameState) (i : Input) : Plan (Transition cfg s) := do
   let (e, pending) ← s.actions cfg i
   let ctrl ← conclude cfg e.board pending
-  if valid : ctrl.aligned s.afterTurn e.board = true then
+  if valid : ctrl.valid cfg s.afterTurn e.board = true then
     return ⟨⟨e.board, s.afterTurn, ctrl⟩, fun h => ⟨e.keep h.1, valid⟩⟩
   else return ← .missing "inconsistent control"
 

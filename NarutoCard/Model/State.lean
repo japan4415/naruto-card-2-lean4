@@ -53,13 +53,41 @@ def Control.aligned (t : Turn) (b : Board) : Control → Bool
       decide (a.serial :: q.pending.map Activation.serial).Nodup
   | .phase _ | .won _ => true
 
+/-- Pending references are not extra inventory. A target may leave the
+    field while an effect is pending, but its ID must remain registered. -/
+def Attack.ids (a : Attack) := [a.source.id, a.target.id]
+
+def Activation.ids (a : Activation) :=
+  a.reply.card :: (a.reply.cost ++ a.reply.targets ++ a.refs.map Reference.id)
+
+def Queue.ids (q : Queue) :=
+  q.attack.toList.flatMap Attack.ids ++ q.pending.flatMap Activation.ids
+
+def Control.ids : Control → List CardId
+  | .declared a | .combat a => a.ids
+  | .window w => (Queue.mk w.attack w.pending).ids
+  | .resolving a q => a.ids ++ q.ids
+  | .choose _ (.inspect q) => q.ids
+  | .choose _ (.twin c) => [c]
+  | .choose .. | .phase _ | .won _ => []
+
+def Control.valid (cfg : Config) (t : Turn) (b : Board) (c : Control) : Bool :=
+  c.aligned t b && c.ids.all (fun id => (cfg.roster id.owner).all.contains id)
+
 def WellFormed (cfg : Config) (s : GameState) :=
-  Board.OK cfg s.board ∧ s.control.aligned s.turn s.board = true
+  Board.OK cfg s.board ∧ s.control.valid cfg s.turn s.board = true
+
+theorem WellFormed.reference {cfg : Config} {s : GameState} {id : CardId}
+    (wf : WellFormed cfg s) (mem : id ∈ s.control.ids) :
+    id ∈ (cfg.roster id.owner).all ∧ ∃ d, cfg.card id = some d := by
+  have ids := (Bool.and_eq_true _ _ |>.mp wf.2).2
+  have known := List.contains_iff_mem.mp (List.all_eq_true.mp ids id mem)
+  exact ⟨known, (wf.1 id.owner).1.defined known⟩
 
 theorem WellFormed.choice_nonempty {cfg : Config} {s : GameState}
     (wf : WellFormed cfg s) {p : Seat} {dest : Destination}
     (h : s.control = .choose p (.hand dest)) : (s.board p).zones .hand ≠ [] := by
-  have valid := wf.2
+  have valid := (Bool.and_eq_true _ _ |>.mp wf.2).1
   rw [h] at valid
   simp [Control.aligned] at valid
   exact valid.2

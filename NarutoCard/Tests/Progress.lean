@@ -38,6 +38,24 @@ private def emptyAt (k : Zone) : Board :=
 #guard !chooseOne.control.aligned third (emptyAt .hand)
 #guard !(Control.choose .first (.inspect ⟨none, []⟩)).aligned third (emptyAt .deck)
 
+private def unknownTarget := { attack with target := ⟨id2 99, 0⟩ }
+private def badCost : Activation :=
+  ⟨0, { reply with cost := [id2 99] }, [], [.deploy], false⟩
+
+#guard (Control.combat unknownTarget).aligned third board
+#guard !(Control.combat unknownTarget).valid demo third board
+#guard !(Control.choose .first (.twin (id1 99))).valid demo third board
+#guard !(Control.window { window with pending := [badCost] }).valid demo third board
+#guard !(Control.choose .second (.inspect ⟨some unknownTarget, []⟩)).valid demo third board
+#guard !(Control.resolving badCost ⟨none, []⟩).valid demo third board
+
+-- Registration alone does not make a departed target eligible for damage.
+private def departed := { attack with target := ⟨id2 8, 0⟩ }
+#guard (Control.combat departed).valid demo third board
+#guard match (edit.resolve departed).eval with
+  | .unresolved "combatant departed" => true
+  | _ => false
+
 private def response : Window :=
   { window with passed := true, pending :=
       [⟨1, { reply with card := id1 8 }, [], [], false⟩, ⟨0, reply, [], [], false⟩] }
