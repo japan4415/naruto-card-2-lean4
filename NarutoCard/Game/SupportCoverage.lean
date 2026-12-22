@@ -26,6 +26,13 @@ theorem Reachable.main_support_iff (reach : Reachable cfg s) (phase : s.control 
       obtain ⟨_, _, _, _, _, _, _, other, _⟩ := facts.payment
       exact ⟨other, facts.valid hb (by simp [Queue.Ready, Queue.ids]) (by simp [Window.Fresh])⟩
 
+theorem window_response_action (cfg : Config) (phase : s.control = .window w) (r : Reply) :
+    (s.actions cfg (.play w.priority (.support r))).eval =
+      (((Edit.begin cfg s.board).respond s.turn w r).bind
+        fun pair => .give (pair.1, Control.window pair.2)).eval := by
+    simp [GameState.actions, phase, Edit.play, Control.player, Plan.need, Plan.bind,
+      Plan.eval, Bind.bind, Pure.pure]
+
 theorem Reachable.window_support_iff (reach : Reachable cfg s) (phase : s.control = .window w)
     (r : Reply) :
     Covered cfg s (.play w.priority (.support r)) ↔
@@ -39,11 +46,7 @@ theorem Reachable.window_support_iff (reach : Reachable cfg s) (phase : s.contro
       Bind.bind, Plan.bind, Plan.Covered] at act
     exact (act trivial).left
   · intro known
-    have act : (s.actions cfg (.play w.priority (.support r))).eval =
-        (((Edit.begin cfg s.board).respond s.turn w r).bind
-          fun pair => .give (pair.1, Control.window pair.2)).eval := by
-      simp [GameState.actions, phase, Edit.play, Control.player, Plan.need, Plan.bind,
-        Plan.eval, Bind.bind, Pure.pure]
+    have act := window_response_action cfg phase r
     rw [Plan.eval_bind] at act
     rcases Plan.decides known with ⟨⟨e, v⟩, ok⟩ | ⟨_, bad⟩
     · rw [ok] at act
