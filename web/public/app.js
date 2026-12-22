@@ -453,13 +453,17 @@ async function connect(host) {
         const result=await game.submit(guestSeat,data)
         reply({type:"result",id:data.requestId,result})
       } else if(data.type==="sync") {
-        if(delivery(frame,data.frame,true)!=="apply") return
+        if(synced || delivery(frame,data.frame,true)!=="apply") return
         const unconfirmed=sessionStorage.getItem(pendingKey)
         lastRequest=Math.max(lastRequest,data.last)
         synced=connected=true
         receive(data.frame)
         if(unconfirmed) {
           const accepted=Number(unconfirmed)===data.last && data.receipt?.ok
+          if(pending && pending.id===data.last && data.receipt) {
+            pending.resolve(data.receipt)
+            pending=null
+          }
           tell(accepted?"切断前の操作は反映済みです。":"切断前の操作は未反映です。盤面を確認してください。")
           sessionStorage.removeItem(pendingKey)
         }
