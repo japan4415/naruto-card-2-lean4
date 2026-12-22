@@ -1,4 +1,8 @@
-import NarutoCard.Model.State
+module
+
+public import NarutoCard.Model.State
+
+@[expose] public section
 
 namespace NarutoCard
 

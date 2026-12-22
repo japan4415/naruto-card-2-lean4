@@ -1,4 +1,8 @@
-import NarutoCard.Game.Actions
+module
+
+public import NarutoCard.Game.Actions
+
+@[expose] public section
 
 namespace NarutoCard
 

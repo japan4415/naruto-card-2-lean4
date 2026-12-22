@@ -1,6 +1,10 @@
-import NarutoCard.Cards.Leaders
-import NarutoCard.Cards.EX
-import NarutoCard.Cards.Support
+module
+
+public import NarutoCard.Cards.Leaders
+public import NarutoCard.Cards.EX
+public import NarutoCard.Cards.Support
+
+@[expose] public section
 
 namespace NarutoCard.Cards
 

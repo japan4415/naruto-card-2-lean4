@@ -1,5 +1,9 @@
-import NarutoCard.Rules.Victory
-import NarutoCard.Effects.EX
+module
+
+public import NarutoCard.Rules.Victory
+public import NarutoCard.Effects.EX
+
+@[expose] public section
 
 namespace NarutoCard
 

@@ -1,4 +1,8 @@
-import NarutoCard.Rules.Attack
+module
+
+public import NarutoCard.Rules.Attack
+
+@[expose] public section
 
 namespace NarutoCard.Edit
 variable {cfg : Config} {b : Board}

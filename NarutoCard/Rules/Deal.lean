@@ -1,4 +1,8 @@
-import NarutoCard.Model.Board
+module
+
+public import NarutoCard.Model.Board
+
+@[expose] public section
 
 namespace NarutoCard
 

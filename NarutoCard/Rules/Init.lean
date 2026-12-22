@@ -1,5 +1,9 @@
-import NarutoCard.Model.State
-import NarutoCard.Rules.Deal
+module
+
+public import NarutoCard.Model.State
+public import NarutoCard.Rules.Deal
+
+@[expose] public section
 
 namespace NarutoCard
 

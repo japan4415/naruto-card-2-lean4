@@ -1,6 +1,10 @@
-import NarutoCard.Core.Run
-import NarutoCard.Rules.Init
-import NarutoCard.Game.Step
+module
+
+public import NarutoCard.Core.Run
+public import NarutoCard.Rules.Init
+public import NarutoCard.Game.Step
+
+@[expose] public section
 
 namespace NarutoCard
 

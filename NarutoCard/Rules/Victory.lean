@@ -1,4 +1,8 @@
-import NarutoCard.Effects.Resolve
+module
+
+public import NarutoCard.Effects.Resolve
+
+@[expose] public section
 
 namespace NarutoCard
 

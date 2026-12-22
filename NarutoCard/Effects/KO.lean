@@ -1,4 +1,8 @@
-import NarutoCard.Game.Edit
+module
+
+public import NarutoCard.Game.Edit
+
+@[expose] public section
 
 namespace NarutoCard
 

@@ -1,5 +1,9 @@
-import NarutoCard.Model.Attack
-import NarutoCard.Model.Catalog
+module
+
+public import NarutoCard.Model.Attack
+public import NarutoCard.Model.Catalog
+
+@[expose] public section
 
 namespace NarutoCard
 

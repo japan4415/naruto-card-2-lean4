@@ -1,5 +1,9 @@
-import NarutoCard.Model.Zones
-import NarutoCard.Rules.Damage
+module
+
+public import NarutoCard.Model.Zones
+public import NarutoCard.Rules.Damage
+
+@[expose] public section
 
 namespace NarutoCard
 

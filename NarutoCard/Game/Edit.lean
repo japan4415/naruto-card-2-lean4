@@ -1,5 +1,9 @@
-import NarutoCard.Game.Plan
-import NarutoCard.Core.Draws
+module
+
+public import NarutoCard.Game.Plan
+public import NarutoCard.Core.Draws
+
+@[expose] public section
 
 namespace NarutoCard
 

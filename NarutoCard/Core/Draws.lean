@@ -1,5 +1,9 @@
-import NarutoCard.Core.Piles
-import NarutoCard.Core.Run
+module
+
+public import NarutoCard.Core.Piles
+public import NarutoCard.Core.Run
+
+@[expose] public section
 
 namespace NarutoCard
 variable {α : Type}
