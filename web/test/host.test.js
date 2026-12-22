@@ -48,7 +48,7 @@ test("connection owns seat, deal order and redraw decision stay at host", async 
 
 test("malformed actions cannot reach the engine", () => {
   for (const action of [{kind:"auto"}, {kind:"open"}, {kind:"attack",source:"serial7"},
-      {kind:"set",slot:5},{kind:"support",cost:[-1]}, {kind:"main",targets:["xS1"]}]) {
+      {kind:"support",index:0,windowStart:-1}, {kind:"set",slot:5},{kind:"support",cost:[-1]}, {kind:"main",targets:["xS1"]}]) {
     assert.equal(normalize(action),null)
   }
 })

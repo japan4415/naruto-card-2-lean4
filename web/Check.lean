@@ -5,7 +5,7 @@ open Table NarutoCard
 
 #guard match scene 7, scene 10 with
   | .ok a, .ok b =>
-    a.seq == 15 && a.game.control.player a.game.turn == some .second &&
+    a.seq == 15 && a.windowStart == some 15 && a.game.control.player a.game.turn == some .second &&
     (view a .first).compress == (view b .first).compress &&
     (view a .second).compress != (view b .second).compress &&
     !(view a .first).compress.contains "N-018" && (view a .second).compress.contains "N-018"
@@ -53,6 +53,14 @@ def main : IO Unit := do
     ("auto", "views"),
     ("auto", "views"),
     (r#"{"seat":1,"action":{"kind":"end","source":"","targets":[],"cost":[]}}"#, "views"),
+    ("scene", "views"),
+    (r#"{"seat":1,"action":{"kind":"support","source":"S0","targets":[],"cost":[0]}}"#, "views"),
+    (r#"{"seat":0,"action":{"kind":"support","source":"H0","targets":[],"cost":[1],"index":0}}"#, "illegal"),
+    (r#"{"seat":0,"action":{"kind":"support","source":"H0","targets":[],"cost":[1],"index":0,"windowStart":14}}"#, "illegal"),
+    (r#"{"seat":0,"action":{"kind":"support","source":"H0","targets":[],"cost":[1],"index":0,"windowStart":15}}"#, "views"),
+    (r#"{"seat":1,"action":{"kind":"pass","source":"","targets":[],"cost":[]}}"#, "views"),
+    (r#"{"seat":0,"action":{"kind":"pass","source":"","targets":[],"cost":[]}}"#, "unresolved"),
+    (r#"{"seat":0,"action":{"kind":"support","source":"H2","targets":["F0"],"cost":[2]}}"#, "views"),
     ("close", "closed")]
   for (command, tag) in commands do
     let answer ← Table.submit command
