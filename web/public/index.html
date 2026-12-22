@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#191b2a">
+  <link rel="icon" href="data:,">
+  <title>対戦卓 ｜ デモデッキ</title>
+  <link rel="stylesheet" href="./table.css">
+</head>
+<body>
+<header>
+  <strong>対戦卓</strong>
+  <span id="status" role="status">起動中</span>
+  <nav>
+    <button id="start">新しい練習</button>
+    <button id="connect" hidden>通信対戦</button>
+  </nav>
+</header>
+<main>
+  <section id="mat" aria-label="プレイシート">
+    <div id="table">判定を読み込んでいます…</div>
+    <svg id="line" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0 0 10 5 0 10Z" fill="#bf4900"/>
+        </marker>
+      </defs>
+      <path id="curve" marker-end="url(#arrow)" stroke="#bf4900" stroke-width="3.5" fill="none"/>
+    </svg>
+  </section>
+  <aside>
+    <div id="panel"></div>
+    <p id="notice" role="status"></p>
+    <details id="log"><summary>対戦履歴</summary><ol></ol></details>
+  </aside>
+</main>
+<dialog id="practice">
+  <form method="dialog">
+    <h2>練習を始める</h2>
+    <p>同じ端末で両席を交代して操作します。体験会の検証用デッキを使用し、防御側から応答します。裁定が未確定の処理では進行を保留します。</p>
+    <button class="primary" value="deal">シャッフルして配る</button>
+    <button value="scene">カットインの練習</button>
+    <button value="ordered">検証用の順で最初から</button>
+    <button value="cancel">戻る</button>
+  </form>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
