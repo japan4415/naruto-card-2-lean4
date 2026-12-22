@@ -1,8 +1,8 @@
 # Lean 4の設計と実装の照合結果
 
-[設計](design.md)の8段階を、2026年12月の体験会と公開カードを扱う実装に照らして確認した。今回の修正で、**登録25番号のそれぞれについて、同じ到達局面で成功する手と拒否される手を証明した**。成功側は初期配置から効果の解決まで延べ298入力。自動処理と選択も数え、N-007とSP-001の共通の手順は番号ごとに数えた。
+[設計](design.md)の8段階を、2026年12月の体験会と公開カードを扱う実装に照らして確認した。**登録25番号のそれぞれについて、同じ到達局面で成功する手と拒否される手を証明した**。成功側は初期配置から効果の解決まで延べ298入力。自動処理と選択も数え、N-007とSP-001の共通の手順は番号ごとに数えた。
 
-対象は[登録表](../NarutoCard/Cards/Registry.lean)にある版と、[検証用の対戦記録](coverage.md)に明記した仮定に限る。公式資料を待つ項目は[調査§6・7](rules-research.md)に残した。各番号につき少なくとも1つの手順を検査しており、別の手順で到達する全局面や全入力の網羅性は未証明。
+対象は[登録表](../NarutoCard/Cards/Registry.lean)にある版と、[検証用の対戦記録](coverage.md)に明記した仮定に限る。公式資料を待つ項目は[調査§6・7](rules-research.md)に残した。局面ごとに判定できる入力を調べると、山札切れで合法な手がなくなる記録が2つ見つかった。
 
 ## レビューで見つけた問題と修正
 
@@ -27,6 +27,30 @@
 
 設計§4の `Covered` は、その入力に必要な判断がすべてそろっていることを表す。既知の違反も含む。[`can_step_iff`](../NarutoCard/Game/Coverage.lean) では、対応範囲内で、かつ必須条件を満たすときに限り遷移があることを証明した。許可・拒否と実行器は同じ[規則](../NarutoCard/Game/Plan.lean)を使うため、本文の読み違いは別途[カード別の例](coverage.md)で検査する。
 
+## 到達した局面で、どの入力を判定できるか
+
+登録番号ごとの成功例から一歩進め、初期状態から任意の手順で到達した局面を調べた。現時点で初期化に成功するのは体験会の進行だけ。勝敗判定を終えて対戦が続いていれば、[どちらにもライフと山札が残っている](../NarutoCard/Game/Live.lean)。選択の途中では選択する人の山札が空になりうるが、[相手は敗北条件を満たしていない](../NarutoCard/Game/ChoiceOpponent.lean)。
+
+| 局面・入力 | 証明した範囲 |
+| --- | --- |
+| 入力の種類と行動者 | [受け付ける入力の種類や行動者が違う場合](../NarutoCard/Game/Routing.lean)は、カード固有の裁定が未定でも拒否できる。 |
+| リフレッシュ、ドロー、終了 | [リフレッシュと終了](../NarutoCard/Game/FixedPhases.lean)は全入力を判定できる。[自動ドロー](../NarutoCard/Game/DrawCoverage.lean)は必要枚数が山札に残っていれば判定でき、不足すると保留になる。 |
+| メイン | [通常登場](../NarutoCard/Game/MainCoverage.lean)、[メインの終了](../NarutoCard/Game/FixedPhases.lean)、[サポートのセット](../NarutoCard/Game/SetCoverage.lean)は個体や手番を変えても判定できる。回復はリーダーの回復能力が確認できる場合を扱う。[リーダーの支払い](../NarutoCard/Game/ActivationPayment.lean)と[EX登場後の選択者](../NarutoCard/Game/EXChoice.lean)も検査した。 |
+| 攻撃 | [宣言](../NarutoCard/Game/DeclarationCoverage.lean)に必要な疾走の情報、[宣言後](../NarutoCard/Game/PriorityCoverage.lean)に優先権の指定が要る条件、[戦闘](../NarutoCard/Game/CombatCoverage.lean)に必要な対象と数値を特定した。中止済みなら戦闘値は不要。 |
+| 応答のパス | [解決順の指定](../NarutoCard/Game/PassCoverage.lean)が必要なのは、2回目のパスで複数の発動が残る場合だけ。[発動を並べ替えても](../NarutoCard/Game/QueueReady.lean)、発動元や支払いは重複しない。 |
+| 効果の選択 | [6種類の要求と全ての回答](../NarutoCard/Game/ChoiceCoverage.lean)について判定条件を示した。[名前検索](../NarutoCard/Game/SearchCoverage.lean)と[同一カード検索](../NarutoCard/Game/TwinCoverage.lean)では、山札から該当する個体を出せる場合にだけシャッフルの裁定が要る。[次の手が1つでも存在する条件](../NarutoCard/Game/ChoiceProgress.lean)は、特徴の公開を求められたときに山札が残っていること。 |
+
+メイン能力とEX登場の全入力、サポートの発動と解決については、成功時の性質や個別の手順を証明した。判定に必要な情報を全入力について特定する作業が残る。
+
+## 山札切れで進めなくなる2つの記録
+
+いずれも初期配置から再生できる。現行モデルで終局前に合法な次の手がなくなる例であり、公式の勝敗裁定は保留している。
+
+- [25ターン目のドロー](../NarutoCard/Tests/ShortDraw.lean)では、先攻が初回にN-022で山札から1枚登場させた。99入力を終えると、次に2枚引くところで残りは1枚。追加の裁定を一切仮定せず、どの入力でも遷移できないことを証明した。N-022の登場だけを省くと、2枚を引き切った時点で後攻が勝つ。
+- [24ターン目の登場時効果](../NarutoCard/Tests/EmptyReveal.lean)では、後攻がN-022で最後のN-013を登場させた。96入力は同じで、途中判定が未指定なら保留、即時判定なら先攻の勝ち。判定を後回しにすると、N-013の効果で公開するカードがなく、別の対象を選んでも先へ進めない。
+
+このため、全ての到達局面で進行用の入力を判定できるという仮定 `CoversStrategy` は、少なくとも最初の記録の設定では成立しない。設計§7の全カード対応を判断する際は、登録表の件数と合わせて、こうした停止例が解消されたかも確認する。
+
 ## 版と仮定を追跡する
 
 [対戦記録](../NarutoCard/Game/Replay.lean)の `config` に、対戦の版、カード一覧の版、個体ごとの番号と版、仮定した裁定を残す。各規則の根拠は[ルール調査](rules-research.md)の次の節で確認できる。
@@ -50,5 +74,9 @@ open NarutoCard.Fixture.Paths
 #eval (paths.map fun x => x.whole.inputs.length).sum
 #print axioms registered_coverage
 #print axioms registered_boundary
+#print axioms short_draw_stalls
+#print axioms delayed_entry_stalls
+#print axioms NarutoCard.Reachable.choice_covered_iff
+#print axioms NarutoCard.Reachable.any_choice_step_iff
 LEAN
 ```
