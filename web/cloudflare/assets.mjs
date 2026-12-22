@@ -1,0 +1,49 @@
+import {createHash} from "node:crypto"
+import {mkdir, readFile, rm, writeFile} from "node:fs/promises"
+import {dirname, join} from "node:path"
+import {fileURLToPath} from "node:url"
+
+const here=dirname(fileURLToPath(import.meta.url))
+const source=join(here,"../public")
+const output=join(here,"public")
+const files=new Map()
+async function add(name) {
+  const data=await readFile(join(source,name))
+  files.set(name,data)
+  return data
+}
+
+// Only the current Lean runtime and program, never old builds, audit traces or test pages.
+for(const file of ["index.html","table.css","app.js","host.js","guide.js","draw.js",
+  "feedback.js","rtc.js","worker.js"]) await add(file)
+const config=JSON.parse(await add("engine/app.json"))
+for (const key of ["runtime","program"]) {
+  const bundle=config[key]
+  if (!/^vir\/[a-f0-9]{64}\/bundle\.json$/.test(bundle)) throw Error(key)
+  const base=dirname(bundle)
+  const manifest=JSON.parse(await add("engine/"+bundle))
+  if (base!=="vir/"+manifest.contentId) throw Error("Unexpected content ID")
+  for (const {path,byteLength,sha256} of manifest.descriptor.files) {
+    if (!/^(?:parts\/\d+\.irpkg|program\.irpkg(?:-set\.json)?|runtime\.(js|wasm)|NOTICE|LICENSE|lean-LICENSES?)$/.test(path))
+      throw Error("Unexpected runtime file: "+path)
+    const data=await add("engine/"+base+"/"+path)
+    if (data.length!==byteLength || createHash("sha256").update(data).digest("hex")!==sha256)
+      throw Error("Corrupt Lean asset: "+path)
+  }
+}
+if (!files.has("engine/"+config.loader) || !files.has("engine/"+dirname(config.runtime)+"/runtime.wasm"))
+  throw Error("Incomplete runtime")
+files.set("_headers",Buffer.from(`/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Cache-Control: no-cache
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
+`))
+await rm(output,{recursive:true,force:true})
+for(const [name,data] of files) {
+  await mkdir(dirname(join(output,name)),{recursive:true})
+  await writeFile(join(output,name),data)
+}
+console.log("Prepared",files.size,"files for Workers Static Assets")
