@@ -80,6 +80,11 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .deck {box-shadow:.25cqw .25cqw #eee,.37cqw .37cqw #9e9ea7,.5cqw .5cqw white,.62cqw .62cqw #b3b3ba}
 .deck span {display:flex;align-items:center;flex-direction:column;gap:.6cqw;width:6cqw;height:6.3cqw;border-radius:0;font-size:2.3cqw;clip-path:polygon(0 0,100% 0,100% 75%,72% 100%,0 100%)}
 .deck small {font-size:1.32cqw}
+#mat .available {
+  border-color:#acffff;
+  box-shadow:0 0 0 max(2px,.28cqw) #006878,0 0 1.15cqw .32cqw #19c6d59c
+}
+#mat .hand .available:not(:hover,:focus-visible) {translate:0 calc(var(--shift) - .6cqw)}
 #mat .picked {outline:.36cqw solid #1b1d34;outline-offset:.2cqw;z-index:4}
 .check {position:absolute;right:-1.5cqw;top:-1.25cqw;display:grid;place-items:center;width:3.2cqw;height:3.2cqw;border-radius:100%;background:var(--ink);border:2px solid white;font-size:2cqw}
 #mat .target {outline:.4cqw solid #bd4b00;outline-offset:.24cqw}
@@ -162,6 +167,10 @@ h2 {font-size:clamp(1.32rem,2.2vw,2rem);line-height:1.5;font-weight:950}
 .buttons button {min-height:48px}
 .buttons button.primary {min-height:54px;font-size:1.08rem}
 .buttons .quiet {border:0;color:var(--muted)}
+#panel.choosing .buttons {
+  position:sticky;bottom:0;z-index:13;background:var(--ink);
+  padding:8px 0 max(8px,env(safe-area-inset-bottom));align-self:start
+}
 #notice:not(:empty) {margin-top:12px}
 #log {margin-top:1rem;border-top:1px solid #505368}
 summary {padding:.8rem 0}

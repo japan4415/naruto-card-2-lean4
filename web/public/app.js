@@ -2,7 +2,7 @@ import { signal, link } from "./rtc.js"
 import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards, enlarge } from "./draw.js"
 import { clearMotion, feedback, returnCard } from "./feedback.js"
-import { placement, targets } from "./guide.js"
+import { actionHints, fillPayment, placement, targets } from "./guide.js"
 
 const $ = s => document.querySelector(s)
 const status = message => $("#status").textContent = message
@@ -64,6 +64,8 @@ function render() {
   const canSummon=main && place.field && !ui.kind
   const issue=v.hints.support?.[c?.key]?.issue
   const options=play?targets(v,c,ui.kind):[]
+  const hints=play && !c ? actionHints(v) : new Map()
+  const cost=play ? payment(c) : undefined
   const buttons = []
   const add = (...args) => buttons.push(args)
   const confirm = (label,kind,disabled=false,extra={})=>add(label,()=>send(kind,extra),"primary",disabled)
@@ -71,10 +73,11 @@ function render() {
   let heading = modes[v.phase] || "処理中"
   let description = mine ? (v.phase==="window"?"あなたが応答できます":"あなたの操作です") : "相手の操作を待っています"
   let hint = ""
+  let requiredTargets=0
   if (play && !c && v.phase==="window") {
-    const available = v.self.support.find(slot=>slot && !slot.up && !v.hints.support[slot.face.key]?.issue)
+    const available = v.self.support.find(slot=>slot && hints.has(slot.face.key))
     if (available) {
-      hint="伏せ札を選び、使うチャクラにチェックを付けます。"
+      hint="光っている伏せ札を選んで応答できます。"
       add("伏せ札を確認",()=>select(available.face.key),"primary")
     }
   }
@@ -100,26 +103,29 @@ function render() {
       }
     } else if (ui.kind==="support" && c) {
       const type=c.support.target
-      const count=ui.targets.length
       const needs=type==="normal" || type==="any"
+      requiredTargets=needs?1:0
       hint=needs?"対象のキャラクターを1枚選びます。":type==="rested"?"レスト中のキャラクターを2枚まで選べます。":""
       hint+="確定するまで支払いません。"
       const index=type==="activation" ? v.pending[0]?.index : null
       if(index!=null) hint="対象は発動 "+(index+1)+" の "+v.pending[0].number+" です。"+hint
-      confirm("発動する","support",ui.cost.length!==payment(c) || (needs && count!==1) ||
+      confirm("発動する","support",ui.cost.length!==cost || (needs && ui.targets.length!==1) ||
         (type==="activation" && index==null),{index,windowStart:index==null?null:v.windowStart})
     } else if (ui.kind==="attack") {
+      requiredTargets=1
       const target=cards(v).find(x=>x.key===ui.targets[0])
       hint=!target?"相手のリーダーかレスト中のキャラクターを選びます。":
-        target.number+" に攻撃　"+(target.kind==="leader"?"DMG "+c.dmg:"POW "+(c.pow??"未確定")+" ／ 残りHP "+target.hp)
+        "攻撃予測　"+(target.kind==="leader"?"ライフ "+v.other.life+" → "+Math.max(0,v.other.life-c.dmg):
+        "POW "+(c.pow??"未確定")+" ／ 残りHP "+target.hp)
       confirm("攻撃する","attack",!ui.targets.length)
     } else if (ui.kind==="ex") {
-      const n=c.single?1:2
-      hint=options.length<n?"条件を満たす札が前列に足りません。":"自分の前列から"+n+"枚を選びます。"
-      confirm("EX登場","ex",ui.targets.length!==n)
+      requiredTargets=c.single?1:2
+      hint="自分の前列から"+requiredTargets+"枚を選びます。"
+      confirm("EX登場","ex",ui.targets.length!==requiredTargets)
     } else if (ui.kind==="main") {
-      hint=payment(c)?"強化する自分のキャラクターとチャクラを選びます。":"1枚引き、手札から1枚を山札の上に戻します。"
-      confirm("起動する","main",ui.cost.length!==payment(c) || (payment(c)>0 && !ui.targets.length))
+      requiredTargets=cost?1:0
+      hint=cost?"強化する自分のキャラクターとチャクラを選びます。":"1枚引き、手札から1枚を山札の上に戻します。"
+      confirm("起動する","main",ui.cost.length!==cost || (cost>0 && !ui.targets.length))
     } else if (c && !c.key.startsWith("x")) {
       if (main && inHand && c.kind==="normal") confirm("登場させる","summon",!canSummon)
       if (canSet) add("伏せてセット",()=>send("set"))
@@ -143,8 +149,19 @@ function render() {
         if (canSet && !hint) hint="セットする場合は空き枠を選べます。"
       }
     } else if (main) {
-      hint="手札を選んで登場・セット。攻撃はリーダーか前列の札から選べます。"
+      hint="手札から登場・セット。攻撃できる札は場で光ります。"
       confirm("ターンを終える","end")
+    }
+    if (cost>0) {
+      const picks=fillPayment(v.self.chakra,ui.cost,cost)
+      add("チャクラを自動選択",()=>{ui.cost=picks;render()},"",picks.length!==cost || ui.cost.length===cost)
+    }
+    if(ui.kind) {
+      const remaining=(cost??0)-ui.cost.length
+      if(options.length<requiredTargets) description="条件を満たす札が足りません"
+      else if(remaining>0) description="チャクラをあと"+remaining+"枚選んでください"
+      else if(ui.targets.length<requiredTargets) description="点線の枠から対象を選んでください"
+      else description="選択内容を確認してください"
     }
     if (v.phase==="window") add("パスする",()=>send("pass"))
   }
@@ -160,7 +177,7 @@ function render() {
     }
   }
   if (c) add("選択を取り消す",cancel,"quiet")
-  const state = {...ui,selected:c,canSet,canSummon,options,heading,description,hint,ready,payment:payment(c),hand}
+  const state = {...ui,selected:c,canSet,canSummon,options,hints,heading,description,hint,ready,payment:cost,hand}
   closeZoom()
   if ($("#wide").open) $("#wide").close()
   $("#positions").replaceChildren()
@@ -501,7 +518,9 @@ function showLobby() {
 function waiting() {
   $("#expand").disabled=true
   $("#table").replaceChildren("相手との接続を待っています。")
+  window.onresize=null
   $("#curve").removeAttribute("d")
+  $("#aim").removeAttribute("d")
   $("#panel").replaceChildren()
   $("#log ol").replaceChildren()
   $("#log summary").textContent="対戦履歴"
