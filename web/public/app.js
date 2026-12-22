@@ -239,6 +239,7 @@ async function start(mode) {
 async function send(kind, extra={}) {
   if (sending || drawTimer || !connected || frame.stopped) return
   const {matchId,seq,view} = frame
+  const keyboard=document.activeElement?.matches("main button:focus-visible")
   const action={kind,source:ui.source,targets:ui.targets,cost:ui.cost,...extra}
   const request={type:"intent",matchId,baseSeq:seq,requestId:++lastRequest,action}
   sending=true
@@ -252,7 +253,17 @@ async function send(kind, extra={}) {
       tell((prefix||"保留")+"　"+(reasons[result.message]||result.message))
     } else if (local && match.opening) receive(match.frame(1))
   } catch (error) { tell(error.message) }
-  finally { if(frame?.matchId===matchId){sending=false;render()} }
+  finally {
+    if (frame?.matchId===matchId) {
+      sending=false
+      render()
+      if (keyboard && document.activeElement===document.body) {
+        const slot=kind==="set" && extra.slot!=null ? table.querySelector('[data-key="S'+extra.slot+'"]') : null
+        const next=slot || $("#expand")
+        next.focus({preventScroll:true})
+      }
+    }
+  }
 }
 
 function select(key) {
