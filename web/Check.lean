@@ -58,4 +58,16 @@ def main : IO Unit := do
     let answer ← Table.submit command
     unless answer.contains tag do throw <| IO.userError s!"unexpected result for {command}"
     cases := cases.push (command, answer)
+  let frames := fun (i : Nat) => do
+    let (_, answer) ← cases[i]?
+    let json ← (Lean.Json.parse answer).toOption
+    (json.getObjValAs? (Array Lean.Json) "views").toOption
+  let life := fun i => do
+    let v ← (← frames i)[1]?
+    ((← (v.getObjVal? "self").toOption).getObjValAs? Nat "life").toOption
+  unless [8,11,12,16].map life == [some 17, some 19, some 17, some 15] do
+    throw <| IO.userError "cut-in history"
+  let some row := frames 26 | throw <| IO.userError "no support"
+  unless !(row[0]!.compress.contains "N-018") && row[1]!.compress.contains "N-018" do
+    throw <| IO.userError "private support"
   IO.FS.writeFile "public/engine/check.json" (Lean.toJson cases).compress
