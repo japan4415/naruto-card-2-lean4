@@ -97,7 +97,20 @@ async function solo() {
   pointer("pointerup",slot)
   await until(()=>turn(f) && card(f,"S1"),"ドラッグでセット")
   check(tap===JSON.stringify(submitted),"タップとドラッグの差")
-  report.textContent+="\n取り消し0件、拡大操作とドラッグは同じ1件"
+  await ordered()
+  card(f,"H1").focus()
+  function arrow(key) {
+    f.contentDocument.activeElement.dispatchEvent(new f.contentWindow.KeyboardEvent("keydown",{key,bubbles:true}))
+    return f.contentDocument.activeElement
+  }
+  arrow("ArrowRight").click()
+  q(f,'[data-zone="slot0"]').focus()
+  check(arrow("ArrowDown").dataset.pay==="0","同じ列のチャクラ")
+  check(arrow("ArrowUp").dataset.zone==="slot0","同じ列の枠")
+  arrow("ArrowRight").click()
+  await until(()=>turn(f) && card(f,"S1"),"矢印キーの移動先")
+  check(tap===JSON.stringify(submitted),"方向キーでの移動先とタップの差")
+  report.textContent+="\n取り消し0件、拡大操作・ドラッグ・矢印キーでの選択は同じ1件"
 
   async function masked(key,number) {
     await ordered()
