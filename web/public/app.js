@@ -1,0 +1,296 @@
+import { engine, Match } from "./host.js"
+import { draw, panel, cards } from "./draw.js"
+
+const $ = s => document.querySelector(s)
+const status = message => $("#status").textContent = message
+const tell = message => $("#notice").textContent = message
+const fresh = () => ({source:"",kind:"",cost:[],targets:[]})
+let match, frame, local = true, sending = false, connected = true, ui = fresh(), hand = []
+let sendRemote, disconnect, lastRequest = 0
+const modes = {main:"メイン",window:"カットイン",choice:"効果の選択",won:"対戦終了"}
+const prompts = {top:"山札の上に戻す手札を選びます",exile:"除外する手札を選びます",
+  block:"対象のリーダーかキャラクターを選びます",search:"登場させる札を選びます",inspect:"山札の上の札を確認します"}
+const reasons = {
+  "first turn":"最初のターンには攻撃できません。","entered this turn":"登場したターンには攻撃できません。",
+  "attacker rested":"レスト中の札は攻撃できません。","leader rested":"リーダーがレスト中です。",
+  "target active":"攻撃できるのはレスト中のキャラクターかリーダーです。",
+  "support timing or cost":"発動のタイミングかチャクラの枚数を確認してください。",
+  "already used":"このターンはすでに使用しました。","chakra":"表のチャクラを必要枚数選んでください。",
+  "multiple support resolution order":"複数のサポートの解決順が未確定です。",
+  "first attack with haste":"最初のターンの速攻は裁定待ちです。","input":"対象か操作できる席を確認してください。",
+  "stale":"局面が進みました。現在の盤面から選び直してください。",
+}
+const selected = () => frame && cards(frame.view).find(c=>c.key===ui.source)
+const toggle = (xs,x) => xs.includes(x) ? xs.filter(v=>v!==x) : [...xs,x]
+const ownTurn = () => frame.view.player === frame.view.self.seat
+function cancel() { ui=fresh(); tell(""); render() }
+
+function payment(c) {
+  if (ui.kind==="support") return c?.support?.cost
+  if (ui.kind==="main") return c?.mainCost
+}
+
+function render() {
+  if (!frame) return
+  const v = frame.view, c = selected(), mine = ownTurn()
+  const ready = connected && !sending && !frame.stopped
+  const play = ready && mine && !frame.opening
+  const main = play && v.phase==="main"
+  const inHand = c?.key.startsWith("H")
+  const canSet = main && inHand && !!c.support
+  const canSummon = main && inHand && c.kind==="normal"
+  const buttons = []
+  const add = (...args) => buttons.push(args)
+  const confirm = (label,kind,disabled=false,extra={})=>add(label,()=>send(kind,extra),"primary",disabled)
+  const pick = (kind) => {ui={...fresh(),source:ui.source,kind}; render()}
+  let heading = modes[v.phase] || "処理中"
+  let description = mine ? (v.phase==="window"?"あなたが応答できます":"あなたの操作です") : "相手の操作を待っています"
+  let hint = ""
+  if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
+  else if (frame.stopped) { heading="判定を保留"; description="自動処理を停止しました。勝敗は確定していません。" }
+  else if (frame.opening) {
+    heading="初手の確認"
+    description=frame.ready?"相手の選択を待っています":"5枚を確認し、全て引き直すかを選びます。"
+    if (!frame.ready) {confirm("このまま","keep");add("全部引き直す",()=>send("redraw"))}
+  } else if (v.winner!==null) {
+    description=v.winner===v.self.seat?"あなたの勝利":"相手の勝利"
+  } else if (play) {
+    if (v.choice) {
+      description=prompts[v.choice.kind]
+      if (["top","exile","block"].includes(v.choice.kind)) confirm("決定する","card",!c)
+      if (v.choice.kind==="inspect") {confirm("上に残す","top");add("下に送る",()=>send("bottom"))}
+      if (v.choice.kind==="search") {
+        for (const o of v.choice.options) add((o.deck?"山札":"トラッシュ")+"　"+o.number,()=>send("search",{index:o.index}))
+        add("見送る",()=>send("skip"))
+      }
+    } else if (ui.kind==="support" && c) {
+      const type=c.support.target
+      const count=ui.targets.length
+      const needs=type==="normal" || type==="any"
+      hint=needs?"対象のキャラクターを1枚選びます。":type==="rested"?"レスト中のキャラクターを2枚まで選べます。":""
+      hint+="確定するまで支払いません。"
+      const index=type==="activation" ? v.pending[0]?.index : null
+      confirm("発動する","support",ui.cost.length!==payment(c) || (needs && count!==1) ||
+        (type==="activation" && index==null),{index})
+    } else if (ui.kind==="attack") {
+      hint="相手のリーダーかレスト中のキャラクターを選びます。"
+      confirm("攻撃する","attack",!ui.targets.length)
+    } else if (ui.kind==="ex") {
+      const n=c.single?1:2
+      hint="自分の前列から"+n+"枚を選びます。"
+      confirm("EX登場","ex",ui.targets.length!==n)
+    } else if (ui.kind==="main") {
+      hint=payment(c)?"強化する自分のキャラクターとチャクラを選びます。":"1枚引き、手札から1枚を山札の上に戻します。"
+      confirm("起動する","main",ui.cost.length!==payment(c) || (payment(c)>0 && !ui.targets.length))
+    } else if (c && !c.key.startsWith("x")) {
+      if (canSummon) confirm("登場させる","summon")
+      if (canSet) add("伏せてセット",()=>send("set"))
+      if (main && inHand && c.kind==="ex") add("EX登場を選ぶ",()=>pick("ex"),"primary")
+      if (c.support && (inHand || c.key.startsWith("S"))) add("今すぐ発動",()=>pick("support"))
+      if (main && /^(F|L)/.test(c.key)) {
+        add("攻撃先を選ぶ",()=>pick("attack"),"primary",c.rest)
+        if (c.kind==="leader") {
+          add("起動メイン",()=>pick("main"))
+          add("チャクラを回復",()=>send("recharge"),"",c.rest)
+        }
+      }
+      if (canSet) hint="前列に置くと登場。セットする場合は空き枠を選べます。"
+    } else if (main) {
+      hint="手札を選んで登場・セット。攻撃はリーダーか前列の札から選べます。"
+      confirm("ターンを終える","end")
+    }
+    if (v.phase==="window") add("パスする",()=>send("pass"))
+  }
+  if (c) add("選択を取り消す",cancel,"quiet")
+  const state = {...ui,selected:c,canSet,canSummon,heading,description,hint,ready,payment:payment(c),hand}
+  draw(v,state)
+  panel(v,state,buttons)
+  const logs = frame.history.toReversed().map(item=>{
+    const li=document.createElement("li")
+    li.textContent=item.seq+"　"+item.text
+    return li
+  })
+  $("#log ol").replaceChildren(...logs)
+  $("#log summary").textContent=logs.length?"履歴　"+frame.history.at(-1).text:"対戦履歴"
+}
+
+function receive(next) {
+  if (frame?.matchId===next.matchId && next.seq<frame.seq) return
+  release()
+  frame=next
+  ui=fresh()
+  hand=[...next.view.self.hand]
+  tell("")
+  if (local) status("練習 ・ "+(next.view.self.seat ? "青":"紅")+"の席")
+  render()
+}
+
+function localFrame(seat,f) {
+  const v=f.view
+  if (f.opening ? seat===0 && !f.ready : seat===(v.player ?? v.actor)) receive(f)
+}
+function reset() {
+  disconnect?.()
+  disconnect=undefined
+  match?.runtime.close()
+  match=undefined
+  frame=null
+  lastRequest=0
+  sending=false
+  connected=true
+  tell("")
+}
+async function start(mode) {
+  reset()
+  local=true
+  status("読み込み中")
+  const game=new Match(engine(),localFrame)
+  match=game
+  try {
+    await game.open(mode)
+    if (match===game && !frame) receive(game.frame(0))
+  } catch (e) { if (game===match) {status("起動失敗");tell(e.message)} }
+}
+
+async function send(kind, extra={}) {
+  if (sending || !connected || frame.stopped) return
+  const {matchId,seq,view} = frame
+  const action={kind,source:ui.source,targets:ui.targets,cost:ui.cost,...extra}
+  const request={type:"intent",matchId,baseSeq:seq,requestId:++lastRequest,action}
+  sending=true
+  tell("")
+  render()
+  try {
+    const result=local ? await match.submit(view.self.seat,request) : await sendRemote(request)
+    if (frame?.matchId!==matchId) return
+    if (result.error) {
+      const prefix={unresolved:"裁定待ち",unsupported:"未対応",illegal:"実行できません"}[result.error]
+      tell((prefix||"保留")+"　"+(reasons[result.message]||result.message))
+    } else if (local && match.opening) receive(match.frame(1))
+  } catch (error) { tell(error.message) }
+  finally { if(frame?.matchId===matchId){sending=false;render()} }
+}
+
+function select(key) {
+  if (!frame || sending || !connected) return
+  tell("")
+  const v=frame.view, c=selected()
+  if (c && ui.source!==key && /^(x?[FL])/.test(key) && ownTurn() && !v.choice) {
+    if (!ui.kind && /^[LF]/.test(c.key) && key.startsWith("x") && v.phase==="main") ui.kind="attack"
+    if (["attack","main","support","ex"].includes(ui.kind)) {
+      const max = ui.kind==="ex" ? (c.single?1:2) :
+        ui.kind!=="support" ? 1 : ({none:0,activation:0,rested:2}[c.support.target] ?? 1)
+      if (max>0) {
+        ui.targets=toggle(ui.targets,key).slice(-max)
+        render()
+        return
+      }
+    }
+  }
+  ui=fresh()
+  ui.source=key
+  if (key.startsWith("S") && !v.choice && ownTurn()) ui.kind="support"
+  render()
+}
+
+const table=$("#table")
+let drag, ignoreClick=false
+function activate(target) {
+  const item=target.closest("[data-pay],[data-key],[data-zone]")
+  if (!item || !frame || !connected || sending) return
+  const {pay,key,zone}=item.dataset
+  const c=selected()
+  if (pay!=null) {
+    const n=payment(c)
+    if (n) { ui.cost=toggle(ui.cost,+pay).slice(-n);render() }
+    else tell("先に発動する札か起動メインを選んでください。")
+  } else if (key) select(key)
+  else if (zone && ownTurn() && c?.key.startsWith("H") && !frame.opening) {
+    if (zone==="field" && c.kind==="normal") send("summon")
+    if (zone==="field" && c.kind==="ex") {ui.kind="ex";render()}
+    if (zone.startsWith("slot") && c.support) send("set",{slot:Number(zone.slice(4))})
+  }
+}
+table.onclick=e=>{if(!ignoreClick)activate(e.target)}
+function release() {
+  drag?.ghost?.remove()
+  drag=null
+}
+table.onpointerdown=e=>{
+  const b=e.target.closest("[data-key]")
+  if(!b || !e.isPrimary || e.button!==0 || sending || !connected) return
+  const rect=b.getBoundingClientRect()
+  drag={b,id:e.pointerId,dx:e.clientX-rect.x,dy:e.clientY-rect.y,x:e.clientX,y:e.clientY}
+  b.setPointerCapture(e.pointerId)
+}
+table.onpointermove=e=>{
+  if(!drag || e.pointerId!==drag.id) return
+  const {b,dx,dy}=drag
+  if(!drag.ghost) {
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+    const ghost=b.cloneNode(true)
+    ghost.classList.add("ghost")
+    ghost.removeAttribute("data-key")
+    ghost.setAttribute("aria-hidden","true")
+    ghost.tabIndex=-1
+    b.parentNode.append(ghost)
+    drag.ghost=ghost
+    if(b.dataset.key.startsWith("H") && ownTurn() && !frame.opening) {
+      for(const zone of table.querySelectorAll("[data-empty]"))zone.classList.add("drop")
+      table.querySelector("[data-zone=field]").classList.add("drop")
+    }
+  }
+  drag.ghost.style.left=e.clientX-dx+"px"
+  drag.ghost.style.top=e.clientY-dy+"px"
+}
+table.onpointercancel=()=>{release();cancel()}
+table.onpointerup=e=>{
+  if(!drag || e.pointerId!==drag.id)return
+  const {b,ghost}=drag
+  const source=b.dataset.key
+  release()
+  if(!ghost)return
+  ignoreClick=true
+  setTimeout(()=>{ignoreClick=false},0)
+  const target=document.elementFromPoint(e.clientX,e.clientY)
+  const key=target?.closest("[data-key]")?.dataset.key
+  if(key?.startsWith("H") && source.startsWith("H")){
+    const from=hand.findIndex(c=>c.key===source), to=hand.findIndex(c=>c.key===key)
+    hand.splice(to,0,...hand.splice(from,1))
+    cancel()
+    return
+  }
+  const zone=target?.closest("[data-zone]")?.dataset.zone
+  const slot=target?.closest("[data-empty]")?.dataset.empty
+  if(ownTurn() && frame.view.phase==="main" && !frame.opening) {
+    if(source.startsWith("H") && (zone==="field" || target?.closest(".field[data-zone]"))){
+      select(source)
+      if(selected().kind==="ex"){ui.kind="ex";render()} else send("summon")
+      return
+    }
+    if(source.startsWith("H") && slot!=null){
+      select(source)
+      if(selected().support) send("set",{slot:+slot})
+      return
+    }
+    if(/^[LF]/.test(source) && /^x[LF]/.test(key)) {select(source);select(key);return}
+  }
+  cancel()
+}
+document.addEventListener("keydown",e=>{
+  if($("dialog[open]"))return
+  if(e.key==="Escape"){release();cancel()}
+  if(!e.key.startsWith("Arrow") || !table.contains(e.target))return
+  const list=Array.from(table.querySelectorAll("button"))
+  const i=list.indexOf(e.target)
+  if(i<0)return
+  e.preventDefault()
+  const d=["ArrowRight","ArrowDown"].includes(e.key)?1:-1
+  list[(i+d+list.length)%list.length].focus()
+})
+$("#start").onclick=()=>{ $("#practice").returnValue="cancel";$("#practice").showModal() }
+$("#practice").onclose=()=>{
+  const mode=$("#practice").returnValue
+  if(mode && mode!=="cancel") start(mode)
+}
+start("scene")
