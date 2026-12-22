@@ -90,3 +90,4 @@ import NarutoCard.Game.ResponseValidity
 import NarutoCard.Game.WindowSerials
 import NarutoCard.Game.ReachableNumbering
 import NarutoCard.Game.SupportCoverage
+import NarutoCard.Game.PlayerCoverage
