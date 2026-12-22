@@ -10,6 +10,8 @@ def ok {α : Type} (r : Outcome α) (test : α → Bool) : Bool :=
   | .ok a => test a
   | _ => false
 
+#guard ok (stepWithEvents demo mainState (.play .first .endMain)) fun (_, es) => es.isEmpty
+
 private def critical : GameState :=
   { mainState with board := (edit.info .second fun i => { i with life := 1 }).board }
 
