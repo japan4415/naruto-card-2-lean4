@@ -1,4 +1,5 @@
 import NarutoCard.Game.Replay
+import NarutoCard.Game.Coverage
 import NarutoCard.Game.CombatProgress
 import NarutoCard.Game.SupportProgress
 
@@ -124,15 +125,12 @@ theorem conclude_premises (cfg : Config) (b : Board) (c : Control) :
 theorem progress_of_ready {cfg : Config} {s : GameState} (live : Playing s)
     (ready : PendingReady cfg s) (covered : Covered cfg s (fallback cfg s)) :
     ∃ t, Step cfg s (fallback cfg s) t := by
-  rcases covered_decides covered with ⟨t, ok⟩ | ⟨reason, bad⟩
-  · exact ⟨t, step_sound ok⟩
-  · have all : (rules cfg s (fallback cfg s)).Premises := by
-      apply (fallback_premises live ready).bind
-      rintro ⟨e, c⟩
-      apply (conclude_premises cfg e.board c).bind
-      intro ctrl
-      split <;> trivial
-    exact False.elim (all.no_reject (illegal_sound bad))
+  refine can_step_iff.mpr ⟨covered, ?_⟩
+  apply (fallback_premises live ready).bind
+  rintro ⟨e, c⟩
+  apply (conclude_premises cfg e.board c).bind
+  intro ctrl
+  split <;> trivial
 
 theorem progress {cfg : Config} {s : GameState} (wf : WellFormed cfg s)
     (live : Playing s) (covered : Covered cfg s (fallback cfg s)) :
