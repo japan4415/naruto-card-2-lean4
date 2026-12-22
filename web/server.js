@@ -1,3 +1,4 @@
+import {imageSources} from "./public/card-images.js"
 import {createServer} from "node:http"
 import {randomBytes} from "node:crypto"
 import {readFile} from "node:fs/promises"
@@ -6,7 +7,8 @@ import {fileURLToPath} from "node:url"
 
 const root = fileURLToPath(new URL("./public/",import.meta.url))
 const token = () => randomBytes(24).toString("base64url")
-const mime = {".wasm":"application/wasm",".js":"text/javascript",".css":"text/css",
+const imagePolicy = "img-src " + imageSources()
+const mime = {".svg":"image/svg+xml",".wasm":"application/wasm",".js":"text/javascript",".css":"text/css",
   ".html":"text/html; charset=utf-8",".json":"application/json"}
 
 // Check only the requested path inside public, even in a hidden build directory.
@@ -72,6 +74,7 @@ export function server(iceServers=[],iceTransportPolicy="all") {
     res.setHeader("X-Content-Type-Options","nosniff")
     res.setHeader("Referrer-Policy","no-referrer")
     res.setHeader("Cache-Control","no-store")
+    res.setHeader("Content-Security-Policy",imagePolicy)
     const reply = (code,value=null)=>{
       res.writeHead(code,{"Content-Type":"application/json"})
       res.end(JSON.stringify(value))
