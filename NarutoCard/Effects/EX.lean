@@ -69,6 +69,21 @@ theorem reveal_keeps_deck {e f : Edit cfg b} {c : CardId} {p : Seat}
     simp [info, Board.set, hx]
   · contradiction
 
+def singleEntry (g : Edit cfg b) (t : Turn) (effect : SingleEntry) :
+    Plan (Edit cfg b × Control) := do
+  let p := t.actor
+  match effect with
+  | .named name => return (g, .choose p (.named name))
+  | .reveal =>
+    let (h, top) ← g.revealTop p
+    if cfg.isKind top .ex then return (h, .phase .main)
+    let u ← h.enter t p .deck top
+    let ctrl := u.onEntry p top
+    if ((u.board p).zones .deck).isEmpty && ctrl != .phase .main then
+      let loses ← Plan.known cfg.rulings.loseDuringEffect "empty before entry effect"
+      if loses then return (u, .won p.other)
+    return (u, ctrl)
+
 def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
     Plan (Edit cfg b × Control) := do
   let p := t.actor
@@ -81,17 +96,7 @@ def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
     let _ ← Plan.need (minimum ≤ stats.power) "insufficient power"
   let f ← e.move p .field .trash a
   let g ← (f.note (.exCost [a])).enter t p .hand c
-  match effect with
-  | .named name => return (g, .choose p (.named name))
-  | .reveal =>
-    let (h, top) ← g.revealTop p
-    if cfg.isKind top .ex then return (h, .phase .main)
-    let u ← h.enter t p .deck top
-    let ctrl := u.onEntry p top
-    if ((u.board p).zones .deck).isEmpty && ctrl != .phase .main then
-      let loses ← Plan.known cfg.rulings.loseDuringEffect "empty before entry effect"
-      if loses then return (u, .won p.other)
-    return (u, ctrl)
+  g.singleEntry t effect
 
 theorem bottom_perm (c : CardId) (xs : List CardId) : (xs ++ [c]).Perm (c :: xs) :=
   List.perm_append_comm
