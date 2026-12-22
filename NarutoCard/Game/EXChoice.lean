@@ -29,7 +29,7 @@ theorem playEX_other (hb : Board.OK cfg b) (ok : (e.playEX t c x y).eval = .ok (
 theorem playSingle_other (ok : (e.playSingle t c x).eval = .ok (f, ctrl)) :
     f.board t.actor.other = e.board t.actor.other ∧
     ctrl.valid cfg t f.board = true ∧ (∀ who r, ctrl = .choose who r → who = t.actor) := by
-  simp only [playSingle, Plan.eval_bind_ok, Bind.bind, Pure.pure] at ok
+  simp only [playSingle, singleEntry, Plan.eval_bind_ok, Bind.bind, Pure.pure] at ok
   obtain ⟨_, _, _, _, ⟨n, effect⟩, _, _, _, rest⟩ := ok
   split at rest <;> simp only [Plan.eval_bind_ok] at rest
   case' isTrue => obtain ⟨_, _, _, _, rest⟩ := rest

@@ -79,3 +79,4 @@ import NarutoCard.Game.ChoiceProgress
 import NarutoCard.Game.ActivationCriteria
 import NarutoCard.Game.LeaderCoverage
 import NarutoCard.Game.PairCoverage
+import NarutoCard.Game.EntryTiming
