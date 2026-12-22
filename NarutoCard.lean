@@ -85,3 +85,4 @@ import NarutoCard.Cards.LeaderFields
 import NarutoCard.Game.TargetCriteria
 import NarutoCard.Game.ResponseCriteria
 import NarutoCard.Game.ResponseSpec
+import NarutoCard.Game.ResponsePayment
