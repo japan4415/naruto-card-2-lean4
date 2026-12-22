@@ -13,11 +13,11 @@ def respondOnce (n : CardNo) (d : CardDef) := do
 
 #guard succeeds (respondOnce "N-008" n008) fun x =>
   (x.1.board .second).zones .field == [id2 7] &&
-  x.2.attack == some { attack with stopped := true } &&
+  x.1.events == [.stopped attack] && x.2.attack == some { attack with stopped := true } &&
   (x.1.board .second).info.life == 17
 #guard succeeds (respondOnce "N-018" n018) fun x =>
   (x.1.board .second).zones .field == [id2 7] &&
-  x.2.attack == some attack && (x.1.board .second).info.life == 19
+  x.1.events.isEmpty && x.2.attack == some attack && (x.1.board .second).info.life == 19
 
 private def counterCfg (rules : Rulings) : Config :=
   { install (install demo (id2 7) "N-006" n006) (id1 8) "N-016" n016 with rulings := rules }
@@ -44,9 +44,11 @@ private def hypothesis : Rulings := { newestFirst := some true, spentDestination
 #guard succeeds (counter { hypothesis with refundNegated := some false }) fun x =>
   (x.1.board .first).zones .field == [id1 7] && (x.1.board .first).info.life == 14 &&
   (x.1.board .second).chakra.available == 3 && x.2.pending.isEmpty &&
+  x.1.events == [.negated 1 0] &&
   (x.1.board .second).zones .support == [] && (x.1.board .second).zones .trash == [id2 7]
 #guard succeeds (counter { hypothesis with refundNegated := some true }) fun x =>
   (x.1.board .second).chakra.available == 5 &&
+  x.1.events == [.negated 1 0] &&
   (x.1.board .second).zones .support == [] && (x.1.board .second).zones .trash == [id2 7]
 
 #guard succeeds (counter { hypothesis with
@@ -74,6 +76,10 @@ private def withoutCounter (targets : List CardId) (two := false) := do
   (x.1.board .first).zones .field == [] && (x.1.board .second).zones .field == []
 
 private def pendingDeployment : Activation := ⟨0, reply, [], [.deploy], false⟩
+
+#guard succeeds (Edit.runOp third pendingDeployment
+    (edit, ⟨some { attack with stopped := true }, []⟩) .stop) fun x =>
+  x.1.events.isEmpty
 
 -- A support that departed before resolution must never be treated as
 -- a new illegal player input, or as a fresh card with the same number.
