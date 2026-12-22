@@ -17,6 +17,7 @@ structure TableState where
   game : GameState
   rows : Seat → Row := fun _ => List.replicate 5 none
   seq : Nat := 0
+  windowStart : Option Nat := none
 
 def syncRow (old : Row) (cards : List CardId) (preferred : Option Nat) : Row := Id.run do
   let mut row := old.map (fun c => c.filter cards.contains)
@@ -32,7 +33,10 @@ def advance (t : TableState) (g : GameState) (pos : Option Nat) : TableState :=
   let row := fun p => syncRow (t.rows p) ((g.board p).zones .support) pos
   let a := row .first
   let b := row .second
-  ⟨g, (fun p => if p == .first then a else b), t.seq + 1⟩
+  let start := match g.control with
+    | .window _ => some (t.windowStart.getD (t.seq + 1))
+    | _ => none
+  ⟨g, (fun p => if p == .first then a else b), t.seq + 1, start⟩
 
 def opsText : Op → String
   | .deploy => "登場" | .stop => "攻撃を中止" | .heal n => s!"ライフ +{n}"
@@ -118,7 +122,7 @@ def view (t : TableState) (p : Seat) (events : List Event := []) : Json :=
     Json.mkObj [("index", toJson a.serial), ("seat", toJson (seat a.reply.card.owner)),
       ("number", .str (Practice.number a.reply.card)), ("negated", toJson a.negated),
       ("targets", toJson (a.reply.targets.map Practice.number)), ("against", toJson a.reply.against)]
-  Json.mkObj [("seq", toJson t.seq), ("turn", toJson g.turn.number),
+  Json.mkObj [("seq", toJson t.seq), ("windowStart", toJson t.windowStart), ("turn", toJson g.turn.number),
     ("actor", toJson (seat g.turn.actor)), ("player", toJson ((g.control.player g.turn).map seat)),
     ("phase", .str (phase g.control)), ("winner", toJson winner),
     ("attack", toJson line), ("pending", toJson pending), ("events", toJson (events.map eventText)),

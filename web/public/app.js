@@ -90,8 +90,9 @@ function render() {
       hint=needs?"対象のキャラクターを1枚選びます。":type==="rested"?"レスト中のキャラクターを2枚まで選べます。":""
       hint+="確定するまで支払いません。"
       const index=type==="activation" ? v.pending[0]?.index : null
+      if(index!=null) hint="対象は発動 "+(index+1)+" の "+v.pending[0].number+" です。"+hint
       confirm("発動する","support",ui.cost.length!==payment(c) || (needs && count!==1) ||
-        (type==="activation" && index==null),{index})
+        (type==="activation" && index==null),{index,windowStart:index==null?null:v.windowStart})
     } else if (ui.kind==="attack") {
       hint="相手のリーダーかレスト中のキャラクターを選びます。"
       confirm("攻撃する","attack",!ui.targets.length)

@@ -1,5 +1,5 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/2:demo-2026-12:fixture/1:defender-first"
+export const version = "table/3:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
 const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
@@ -22,13 +22,14 @@ const kinds = ["keep","redraw","summon","set","main","attack","support","pass","
 
 export function normalize(a) {
   if (!a || !kinds.includes(a.kind)) return null
-  const { kind, source = "", cost = [], targets = [], slot = null, index: serial = null } = a
+  const { kind, source = "", cost = [], targets = [], slot = null, index: serial = null, windowStart = null } = a
   if ((source !== "" && !ref(source)) ||
       !Array.isArray(cost) || cost.length > 5 || !cost.every(i => index(i) && i < 5) ||
       !Array.isArray(targets) || targets.length > 2 || !targets.every(ref) ||
       !(slot === null || (index(slot) && slot < 5)) ||
+      !(windowStart === null || index(windowStart)) ||
       !(serial === null || (index(serial) && serial < 60))) return null
-  return { kind, source, cost, targets, slot, index: serial }
+  return { kind, source, cost, targets, slot, index: serial, windowStart }
 }
 
 function order() {

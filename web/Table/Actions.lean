@@ -51,6 +51,7 @@ structure Move where
   targets : List String := []
   slot : Option Nat := none
   index : Option Nat := none
+  windowStart : Option Nat := none
   deriving Lean.FromJson
 
 def action (t : TableState) (p : Seat) (m : Move) : Option Action := do
@@ -63,7 +64,9 @@ def action (t : TableState) (p : Seat) (m : Move) : Option Action := do
   | "recharge" => return .recharge
   | "summon" => return .summon (← src)
   | "set" => return .set (← src)
-  | "support" => return .support ⟨← src, pay, ts, m.index⟩
+  | "support" =>
+    if m.index.isSome then guard (t.windowStart.isSome && m.windowStart == t.windowStart)
+    return .support ⟨← src, pay, ts, m.index⟩
   | "main" =>
     guard (ts.length ≤ 1)
     return .main 0 pay ts.head?
