@@ -4,6 +4,16 @@ NARUTOカードゲームのルールをLean 4の命題と計算で検証する�
 
 [ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [設計と実装の照合結果](docs/design-review.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [カードごとの検証範囲](docs/coverage.md) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean) · [ブラウザ対戦の設計と画面案](docs/playmat-ui-design.md)
 
+## ブラウザで遊ぶ
+
+```sh
+cd web
+lake exe publish
+node server.js
+```
+
+[対戦卓](http://127.0.0.1:4173/)を開く。1端末でカットインを練習するか、「通信対戦」で招待リンクを発行する。ホストのWeb WorkerでLeanの判定を実行する。必要な環境、別端末からの接続方法、検証用の仮定は[ブラウザ版の手順](web/README.md)を参照。
+
 ## 検証する
 
 Leanのバージョンは [lean-toolchain](lean-toolchain) で固定している。ElanとLakeが使える環境で、リポジトリのルートから実行する。
