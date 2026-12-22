@@ -71,7 +71,6 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .card .no {color:var(--ink);background:white;font-weight:900;font-style:italic;clip-path:polygon(0 0,100% 0,100% 66%,87% 100%,0 100%)}
 .card .stat {background:#222536;font-style:italic;font-size:2.35cqw}
 .card .role {font-size:1.36cqw;padding:.23cqw 0;border-bottom:.25cqw solid var(--orange)}
-.card.rest .power {font-size:1.46cqw}
 .energy,.summon,.back {--color:#232534; overflow:visible}
 .energy {background:linear-gradient(135deg,transparent 37%,#ffd05c7a 37% 42%,transparent 42% 58%,#ffd05c7a 58% 63%,transparent 63%),linear-gradient(155deg,#ffb326,#ed5a0b)}
 .energy:before {content:"";background:#fffcec;width:4.45cqw;height:4.45cqw;border-radius:100%;outline:1px solid white;outline-offset:.35cqw}
@@ -79,7 +78,6 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .summon {background:linear-gradient(135deg,#242632 16%,var(--orange) 16% 19%,#3c3d4c 19% 23%,#20212c 23% 77%,#3c3d4c 77% 81%,var(--orange) 81% 84%,#242632 84%);gap:.6cqw}
 .summon small {font-size:1.38cqw;color:var(--muted);white-space:nowrap}
 .zone small {color:inherit}
-.card .power {white-space:nowrap;font-size:1.24cqw}
 .back {background:linear-gradient(135deg,#989ca9,#f4f4f1 45%,#c4c6cf 46% 76%,#e8e8e8 77%,#989ca9);outline:1px solid white;outline-offset:-.9cqw}
 .back span {display:grid;place-content:center;background:var(--ink);width:4.8cqw;height:4.8cqw;border-radius:50%}
 .back .mark {transform:rotate(45deg);width:3cqw;height:3cqw;border-radius:0}
@@ -107,7 +105,9 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .card > .cardImage {inset:4%;width:92%;height:92%}
 .sheet .card > :is(.role,.stat,.no,.power) {position:relative}
 .card > .role,.card > .power {background:var(--contrast)}
-.card > .power {width:88%;padding:.48cqw 0}
+.card > .power {width:98%;padding:.48cqw 0;white-space:nowrap;font-size:1.14cqw;letter-spacing:-.025em}
+.card.rest .power {font-size:1.4cqw}
+.power small {font-size:.8em;color:inherit}
 .sheet .card:has(> .power) {justify-content:flex-end;padding-bottom:.4cqw}
 .sheet .card.rest:has(> .power) {padding-bottom:.2cqw}
 .sheet .card:has(> .role) {justify-content:space-between;padding:.25cqw 0}

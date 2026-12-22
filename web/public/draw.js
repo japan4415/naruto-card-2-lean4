@@ -69,7 +69,7 @@ function face(c,images,life) {
   } else if (life != null) {
     b.append(symbol("role","リーダー"),symbol("stat",life),no)
   } else {
-    b.append(no,symbol("power","POW "+(c.pow ?? "?")+" / "+c.hp))
+    b.append(no,el("span","power",el("small","","POW")," "+(c.pow ?? "?")+"/"+c.hp))
   }
   if (!hand) illustrate(b,c.number,images)
   b.title = c.number+"　DMG "+c.dmg+"　POW "+(c.pow ?? "?")+
