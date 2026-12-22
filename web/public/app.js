@@ -1,3 +1,4 @@
+import { signal, link } from "./rtc.js"
 import { engine, Match } from "./host.js"
 import { draw, panel, cards } from "./draw.js"
 
@@ -291,6 +292,161 @@ document.addEventListener("keydown",e=>{
 $("#start").onclick=()=>{ $("#practice").returnValue="cancel";$("#practice").showModal() }
 $("#practice").onclose=()=>{
   const mode=$("#practice").returnValue
-  if(mode && mode!=="cancel") start(mode)
+  if(mode && mode!=="cancel") {clearInvite();start(mode)}
 }
-start("scene")
+const lobby=$("#lobby")
+const locationHash=()=>new URLSearchParams(location.hash.slice(1))
+function clearInvite() {
+  history.replaceState(null,"",location.pathname)
+  $("#connect").textContent="通信対戦"
+  $("#join").hidden=true
+  $("#hostOptions").hidden=false
+  $("#roomLink").hidden=true
+}
+function showLobby() {
+  const join=locationHash().get("join")
+  const resume=locationHash().get("room")
+  $("#join").hidden=!(join||resume) || (!local && connected)
+  $("#hostOptions").hidden=!!(join||resume||(!local && !connected))
+  $("#roomLink").hidden=local || !!(join||resume) || connected || !$("#invite").value
+  $("#lobbyError").textContent=""
+  lobby.showModal()
+}
+function waiting() {
+  $("#table").replaceChildren("相手との接続を待っています。")
+  $("#curve").removeAttribute("d")
+  $("#panel").replaceChildren()
+  $("#log ol").replaceChildren()
+  $("#log summary").textContent="対戦履歴"
+}
+
+async function connect(host) {
+  if(!globalThis.isSecureContext || !globalThis.RTCPeerConnection) {
+    throw Error("HTTPS または localhost で WebRTC 対応ブラウザを使用してください。")
+  }
+  const mode=$("#mode").value
+  const hostSeat=Number($("#hostSeat").value)
+  const guestSeat=1-hostSeat
+  const starter=Number($("#starter").value)
+  const params=locationHash()
+  let session
+  if(host) session=await signal({op:"create"})
+  else if(params.has("room")){
+    const room=params.get("room")
+    session=await signal({op:"resume",room,secret:sessionStorage.getItem("seat:"+room)})
+  } else {
+    const [room,secret]=params.get("join").split(".")
+    session=await signal({op:"join",room,secret})
+    sessionStorage.setItem("seat:"+room,session.secret)
+    history.replaceState(null,"","#room="+room)
+  }
+  reset()
+  local=false
+  connected=false
+  waiting()
+  status("接続待ち")
+  $("#connect").textContent=host?"招待リンク":"接続情報"
+  if(host) {
+    clearInvite()
+    $("#connect").textContent="招待リンク"
+    $("#hostOptions").hidden=true
+    $("#roomLink").hidden=false
+    $("#invite").value=location.origin+"/#join="+session.room+"."+session.invite
+  } else lobby.close()
+  let pending, synced=false
+  const pendingKey="pending:"+session.room
+  const game = host ? new Match(engine(),(seat,f)=>{
+    if(match!==game || !synced)return
+    if(seat===hostSeat) receive(f)
+    else if(connected) wire.write(f)
+  }) : null
+  match=game
+  let initializing
+  const wire=link(session,host,{
+    error:message=>{tell(message);$("#lobbyError").textContent=message},
+    offline(){
+      if(game)game.connected=false
+      synced=false
+      connected=false
+      status("再接続中")
+      release()
+      ui=fresh()
+      pending?.resolve({error:"illegal",message:"送信結果を再接続後の盤面で確認してください。"})
+      pending=null
+      render()
+    },
+    async online(){
+      $("#invite").value=""
+      status(host?"通信 ・ ホスト":"通信 ・ ゲスト")
+      $("#connect").textContent="通信対戦"
+      lobby.close()
+      if(!game)return
+      game.connected=true
+      initializing ??= game.open(mode,starter)
+      await initializing
+      await game.tail
+      if(match!==game || !game.connected)return
+      const last=game.lastId?.[guestSeat]??0
+      if(!wire.write({type:"sync",last,receipt:game.receipts[guestSeat].get(last)?.result,frame:game.frame(guestSeat)}))return
+      synced=connected=true
+      receive(game.frame(hostSeat))
+    },
+    async message(data,reply) {
+      if(host) {
+        if(!synced || data?.type!=="intent" || !Number.isSafeInteger(data.requestId))return
+        const result=await game.submit(guestSeat,data)
+        reply({type:"result",id:data.requestId,result})
+      } else if(data.type==="sync") {
+        const unconfirmed=sessionStorage.getItem(pendingKey)
+        lastRequest=Math.max(lastRequest,data.last)
+        synced=connected=true
+        receive(data.frame)
+        if(unconfirmed) {
+          const accepted=Number(unconfirmed)===data.last && data.receipt?.ok
+          tell(accepted?"切断前の操作は反映済みです。":"切断前の操作は未反映です。盤面を確認してください。")
+          sessionStorage.removeItem(pendingKey)
+        }
+      } else if(synced && data.type==="frame")receive(data)
+      else if(data.type==="result" && pending && data.id===pending.id){
+        sessionStorage.removeItem(pendingKey)
+        pending.resolve(data.result)
+        pending=null
+      }
+    }
+  })
+  sendRemote=request=>host ? game.submit(hostSeat,request) : new Promise(resolve=>{
+    sessionStorage.setItem(pendingKey,String(request.requestId))
+    pending={id:request.requestId,resolve}
+    if(!wire.write(request)){sessionStorage.removeItem(pendingKey);pending=null;resolve({error:"illegal",message:"接続を確認してください。"})}
+  })
+  disconnect=()=>{
+    pending?.resolve({error:"illegal",message:"接続を終了しました。"})
+    wire.stop()
+  }
+}
+async function initiate(host){
+  $("#create").disabled=$("#join").disabled=true
+  $("#lobbyError").textContent=""
+  try {await connect(host)} catch(e) {$("#lobbyError").textContent=e.message;tell(e.message)}
+  finally {$("#create").disabled=$("#join").disabled=false}
+}
+
+$("#connect").hidden=false
+$("#connect").onclick=showLobby
+$("#create").onclick=()=>initiate(true)
+$("#join").onclick=()=>initiate(false)
+$("#copy").onclick=async()=>{
+  $("#invite").select()
+  try {await navigator.clipboard.writeText($("#invite").value);$("#lobbyError").textContent="コピーしました"}
+  catch {$("#lobbyError").textContent="選択したリンクをコピーしてください。"}
+}
+$("#back").onclick=()=>{
+  lobby.close()
+  if(!frame && local){clearInvite();start("scene")}
+}
+if(locationHash().has("join")||locationHash().has("room")){
+  waiting()
+  status("招待")
+  if(locationHash().has("room") && sessionStorage.getItem("seat:"+locationHash().get("room")))initiate(false)
+  else showLobby()
+} else start("scene")
