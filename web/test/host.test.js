@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Match, normalize } from "../public/host.js"
+import { Match, normalize, delivery } from "../public/host.js"
 
 const frame = seq => ({seq, player:0, events:[], pending:[],
   self:{life:17,field:[],chakra:[!seq]},other:{life:15,field:[],chakra:[]}})
@@ -51,4 +51,34 @@ test("malformed actions cannot reach the engine", () => {
       {kind:"set",slot:5},{kind:"support",cost:[-1]}, {kind:"main",targets:["xS1"]}]) {
     assert.equal(normalize(action),null)
   }
+})
+
+test("display revisions handle loss, duplicate frames and seat-private acknowledgements", async ()=>{
+  const {game,ask}=fixture()
+  await game.open("deal")
+  const initial=game.frame(0), other=game.frame(1)
+  await game.submit(0,ask({kind:"keep"}))
+  const ready=game.frame(0)
+  assert.equal(ready.seq,initial.seq)
+  assert.equal(delivery(initial,ready),"apply")
+  assert.deepEqual(other,game.frame(1))
+  assert.equal(delivery(ready,ready),"ignore")
+  assert.equal(delivery(ready,initial),"ignore")
+  await game.submit(1,ask({kind:"keep"}))
+  const current=game.snapshot(0)
+  assert.equal(delivery(initial,current.frame),"sync")
+  assert.equal(delivery(initial,current.frame,true),"apply")
+  assert.equal(delivery(ready,{...ready,matchId:"foreign"},true),"invalid")
+  assert.equal(delivery(ready,{...ready,seq:99}),"invalid")
+  assert.deepEqual(current.receipt,{ok:true})
+})
+
+test("old receipts remain idempotent even after repeated rejected actions",async()=>{
+  const {game,ask,calls}=fixture()
+  await game.open("ordered")
+  const first=ask({kind:"end"})
+  await game.submit(0,first)
+  for(let i=2;i<140;i++) await game.submit(0,ask({kind:"end"},i))
+  assert.deepEqual(await game.submit(0,first),{ok:true})
+  assert.equal(calls.length,2)
 })

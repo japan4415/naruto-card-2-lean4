@@ -1,8 +1,22 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/1:demo-2026-12:fixture/1:defender-first"
+export const version = "table/2:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
-const ref = key => typeof key === "string" && /^(x?[LF]|[HS])\d{0,2}$/.test(key)
+const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
+
+// A private mulligan acknowledgement or an automatic halt changes the
+// seat's display without advancing the Lean input counter.
+export function delivery(previous, next, snapshot=false) {
+  if (!next || next.type!=="frame" || !index(next.seq) || !index(next.revision) ||
+      next.seq!==next.view?.seq || typeof next.matchId!=="string") return "invalid"
+  if (!previous) return snapshot ? "apply" : "sync"
+  if (previous.matchId!==next.matchId || previous.view.self.seat!==next.view.self.seat) return "invalid"
+  if (next.revision<previous.revision || next.seq<previous.seq) return "ignore"
+  if (snapshot) return "apply"
+  if (next.revision===previous.revision) return "ignore"
+  if (next.revision!==previous.revision+1 || next.seq>previous.seq+1) return "sync"
+  return "apply"
+}
 const kinds = ["keep","redraw","summon","set","main","attack","support","pass","recharge",
   "end","ex","skip","card","top","bottom","search"]
 
@@ -71,6 +85,7 @@ function changes(before, v) {
 
 export class Match {
   id = crypto.randomUUID()
+  revision = [0,0]
   history = [[], []]
   decisions = [null, null]
   receipts = [new Map(), new Map()]
@@ -94,8 +109,18 @@ export class Match {
 
   frame(seat) {
     const view = this.views[seat]
-    return { type:"frame", matchId:this.id, seq:view.seq, view, history:this.history[seat],
+    return { type:"frame", matchId:this.id, seq:view.seq, view, revision:this.revision[seat], history:this.history[seat],
       opening:this.opening, ready:this.decisions[seat] !== null, stopped:this.stopped ?? null }
+  }
+
+  notify(seat) {
+    this.revision[seat]++
+    this.send(seat, this.frame(seat))
+  }
+
+  snapshot(seat) {
+    const last = this.lastId?.[seat] ?? 0
+    return {type:"sync",last,receipt:this.receipts[seat].get(last)?.result,frame:this.frame(seat)}
   }
 
   publish({views}) {
@@ -105,7 +130,7 @@ export class Match {
       this.history[seat] = this.history[seat].concat(logs).slice(-20)
     }
     this.views = views
-    for (const seat of [0,1]) this.send(seat, this.frame(seat))
+    for (const seat of [0,1]) this.notify(seat)
   }
 
   async automatic() {
@@ -118,7 +143,7 @@ export class Match {
           "power modifier order":"パワーの修正順が未確定です。",
           "selected character departed":"対象が場を離れた場合の処理が未確定です。",
         })[next.message] ?? "この局面の自動処理を確定できません。"
-        for (const seat of [0,1]) this.send(seat, this.frame(seat))
+        for (const seat of [0,1]) this.notify(seat)
         break
       }
       this.publish(next)
@@ -145,7 +170,7 @@ export class Match {
     receipts.set(request.requestId, {key,result})
     this.lastId ??= [-1,-1]
     this.lastId[seat] = request.requestId
-    if (receipts.size > 128) receipts.delete(receipts.keys().next().value)
+    // A retry can arrive long after its original turn. Keep receipts until this match ends.
     return result
   }
 
@@ -156,7 +181,7 @@ export class Match {
       this.decisions[seat] = action.kind
       if (action.kind === "redraw") this.setup[seat ? "second" : "first"].redraw = order()
       if (this.decisions.includes(null)) {
-        this.send(seat, this.frame(seat))
+        this.notify(seat)
         return {ok:true}
       }
       const initial = await this.runtime.call(JSON.stringify(this.setup))
