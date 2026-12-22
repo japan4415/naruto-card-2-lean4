@@ -49,6 +49,7 @@ function payment(c) {
 
 function render() {
   if (!frame) return
+  const restore=$("#panel").contains(document.activeElement) && document.activeElement.matches(":focus-visible")
   const v = frame.view, c = selected(), mine = ownTurn()
   const ready = connected && !sending && !drawTimer && !frame.stopped
   const play = ready && mine && !frame.opening
@@ -159,6 +160,7 @@ function render() {
   draw(v,state)
   if (sending && c) table.querySelector('[data-key="'+c.key+'"]')?.classList.add("sending")
   panel(v,state,buttons)
+  if (restore && ready) ($("#panel button:enabled") || $("#expand")).focus()
   const logs = frame.history.toReversed().map(item=>{
     const li=document.createElement("li")
     li.textContent=item.seq+"　"+item.text
@@ -396,6 +398,26 @@ document.addEventListener("keydown",e=>{
   if(i<0)return
   e.preventDefault()
   const d=["ArrowRight","ArrowDown"].includes(e.key)?1:-1
+  // The two sheets are mirrored. DOM order alternates support and chakra.
+  // Prefer the closest visible control in the requested row or column.
+  if (table.contains(e.target)) {
+    const horizontal=["ArrowRight","ArrowLeft"].includes(e.key)
+    const point=b=>{
+      const r=b.getBoundingClientRect()
+      const x=r.left+r.width/2, y=r.top+r.height/2
+      return horizontal?[x,y]:[y,x]
+    }
+    const [x,y]=point(e.target)
+    let next, distance=Infinity
+    for (const b of table.querySelectorAll("button:enabled")) {
+      const [u,v]=point(b)
+      const ahead=(u-x)*d, across=Math.abs(v-y)
+      if (ahead<4 || across>ahead || (horizontal && across>e.target.offsetHeight/2)) continue
+      const score=ahead+across*2
+      if(score<distance) {distance=score;next=b}
+    }
+    if(next) { next.focus();return }
+  }
   list[(i+d+list.length)%list.length].focus()
 })
 $("#start").onclick=()=>{ $("#practice").returnValue="cancel";$("#practice").showModal() }
