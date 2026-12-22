@@ -5,6 +5,7 @@ namespace NarutoCard
 structure Transition (cfg : Config) (s : GameState) where
   state : GameState
   keep : WellFormed cfg s → WellFormed cfg state
+  events : List Event
 
 /-- Apply victory rules at completed boundaries. The only draw inside a
     pending effect checks its own timing hypothesis in Edit.cycle. -/
@@ -17,7 +18,7 @@ def rules (cfg : Config) (s : GameState) (i : Input) : Plan (Transition cfg s) :
   let (e, pending) ← s.actions cfg i
   let ctrl ← conclude cfg e.board pending
   if valid : ctrl.valid cfg s.afterTurn e.board = true then
-    return ⟨⟨e.board, s.afterTurn, ctrl⟩, fun h => ⟨e.keep h.1, valid⟩⟩
+    return ⟨⟨e.board, s.afterTurn, ctrl⟩, (fun h => ⟨e.keep h.1, valid⟩), e.events⟩
   else return ← .missing "inconsistent control"
 
 inductive Step (cfg : Config) (s : GameState) (i : Input) : GameState → Prop where
@@ -34,7 +35,29 @@ def step (cfg : Config) (s : GameState) (i : Input) : Outcome GameState :=
   | .unresolved q => .unresolved q
   | .unsupported m => .unsupported m
 
+def stepWithEvents (cfg : Config) (s : GameState) (i : Input) :
+    Outcome (GameState × List Event) :=
+  match (rules cfg s i).eval with
+  | .ok u => .ok (u.state, u.events)
+  | .illegal r => .illegal r
+  | .unresolved q => .unresolved q
+  | .unsupported m => .unsupported m
+
 variable {cfg : Config} {s t : GameState} {i : Input} {r : String}
+
+theorem stepWithEvents_forget :
+    (match stepWithEvents cfg s i with
+    | .ok (u, _) => Outcome.ok u
+    | .illegal msg => .illegal msg
+    | .unresolved q => .unresolved q
+    | .unsupported m => .unsupported m) = step cfg s i := by
+  unfold step stepWithEvents
+  cases (rules cfg s i).eval <;> rfl
+
+theorem stepWithEvents_spec :
+    step cfg s i = .ok t ↔ ∃ es, stepWithEvents cfg s i = .ok (t, es) := by
+  unfold step stepWithEvents
+  cases (rules cfg s i).eval <;> simp
 
 theorem step_preserves (h : WellFormed cfg s) (st : Step cfg s i t) : WellFormed cfg t := by
   cases st with | rule u _ => exact u.keep h

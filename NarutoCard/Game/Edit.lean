@@ -3,20 +3,38 @@ import NarutoCard.Core.Draws
 
 namespace NarutoCard
 
+/-- Events belong to one successful input. A list of victims records one
+    group, without choosing an order in which triggers should fire. -/
+inductive Event where
+  | ko (victims : List CardId)
+  | exCost (materials : List CardId)
+  | stopped (attack : Attack)
+  | negated (source target : Nat)
+  deriving DecidableEq, Repr
+
 /-- A finite sequence of edits carries its preservation proof. Failure
     yields no edit, including when a later premise of the same step fails. -/
 structure Edit (cfg : Config) (start : Board) where
   board : Board
   keep : Board.OK cfg start → Board.OK cfg board
+  eventsRev : List Event
 
 namespace Edit
 variable {cfg : Config} {b : Board}
 
-def begin (cfg : Config) (b : Board) : Edit cfg b := ⟨b, id⟩
+def begin (cfg : Config) (b : Board) : Edit cfg b := ⟨b, id, []⟩
+
+def note (e : Edit cfg b) (ev : Event) : Edit cfg b :=
+  { e with eventsRev := ev :: e.eventsRev }
+
+def events (e : Edit cfg b) := e.eventsRev.reverse
+
+@[simp] theorem note_events (e : Edit cfg b) (ev : Event) :
+    (e.note ev).events = e.events ++ [ev] := by simp [events, note]
 
 def info (e : Edit cfg b) (p : Seat) (f : Info → Info) : Edit cfg b :=
   ⟨e.board.set p { e.board p with info := f (e.board p).info },
-   fun h => (e.keep h).set ((e.keep h p).info _)⟩
+   fun h => (e.keep h).set ((e.keep h p).info _), e.eventsRev⟩
 
 def status (e : Edit cfg b) (c : CardId) (f : Status → Status) : Edit cfg b :=
   e.info c.owner (fun i => i.modify c f)
@@ -42,13 +60,13 @@ def pay (e : Edit cfg b) (p : Seat) (n : Nat) (picks : List CardId) :
   have hpay : s.chakra.payChakra n picks = some t :=
     Chakra.pay_spec.mpr ⟨hp.down, rfl, rfl⟩
   return ⟨e.board.set p { s with chakra := t }, fun h =>
-    (e.keep h).set ((e.keep h p).chakra rfl (Chakra.pay_valid (e.keep h p).2.2.2.1 hpay))⟩
+    (e.keep h).set ((e.keep h p).chakra rfl (Chakra.pay_valid (e.keep h p).2.2.2.1 hpay)), e.eventsRev⟩
 
 def recover (e : Edit cfg b) (p : Seat) : Edit cfg b :=
   let s := e.board p
   ⟨e.board.set p { s with chakra := s.chakra.recover }, fun h =>
     (e.keep h).set ((e.keep h p).chakra rfl
-      ⟨(e.keep h p).2.2.2.1.1, .nil, List.nil_subset _⟩)⟩
+      ⟨(e.keep h p).2.2.2.1.1, .nil, List.nil_subset _⟩), e.eventsRev⟩
 
 def move (e : Edit cfg b) (p : Seat) (src dst : Zone) (c : CardId) :
     Plan (Edit cfg b) := do
@@ -59,7 +77,7 @@ def move (e : Edit cfg b) (p : Seat) (src dst : Zone) (c : CardId) :
     rw [Zones.move, ite_eq_left valid.down]
   let bounded ← Plan.need (cfg.SupportRow (z .support)) "support capacity or type"
   return ⟨e.board.set p { s with zones := z }, fun h =>
-    (e.keep h).set ((e.keep h p).zones (Zones.move_perm moved) bounded.down)⟩
+    (e.keep h).set ((e.keep h p).zones (Zones.move_perm moved) bounded.down), e.eventsRev⟩
 
 def shuffle (e : Edit cfg b) (p : Seat) (xs : List CardId) : Plan (Edit cfg b) := do
   let s := e.board p
@@ -68,7 +86,7 @@ def shuffle (e : Edit cfg b) (p : Seat) (xs : List CardId) : Plan (Edit cfg b) :
   have perm : s.zones.shuffle xs = some z := by
     rw [Zones.shuffle, ite_eq_left valid.down]
   return ⟨e.board.set p { s with zones := z }, fun h =>
-    (e.keep h).set ((e.keep h p).zones (Zones.shuffle_perm perm) (e.keep h p).2.2.2.2)⟩
+    (e.keep h).set ((e.keep h p).zones (Zones.shuffle_perm perm) (e.keep h p).2.2.2.2), e.eventsRev⟩
 
 theorem draw_top {z w : Zones} {x : CardId} {xs : List CardId}
     (top : z .deck = x :: xs) (move : z.move .deck .hand x = some w) :
@@ -103,7 +121,7 @@ def draw (e : Edit cfg b) (p : Seat) (n : Nat) : Plan (Edit cfg b) :=
   let s := e.board p
   if h : n ≤ (s.zones .deck).length then
     .give ⟨e.board.set p { s with zones := dealMore s.zones n }, fun hs =>
-      (e.keep hs).set ((e.keep hs p).zones (dealMore_perm _ _ h) (e.keep hs p).2.2.2.2)⟩
+      (e.keep hs).set ((e.keep hs p).zones (dealMore_perm _ _ h) (e.keep hs p).2.2.2.2), e.eventsRev⟩
   else .question "deck exhaustion during draw"
 
 end Edit

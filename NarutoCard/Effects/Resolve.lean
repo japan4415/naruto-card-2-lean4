@@ -18,7 +18,7 @@ def refund (e : Edit cfg b) (p : Seat) (cost : List CardId) : Edit cfg b :=
   ⟨e.board.set p { s with chakra := t }, fun h =>
     let valid := (e.keep h p).2.2.2.1
     (e.keep h).set ((e.keep h p).chakra rfl
-      ⟨valid.1, valid.2.1.sublist sub, sub.subset.trans valid.2.2⟩)⟩
+      ⟨valid.1, valid.2.1.sublist sub, sub.subset.trans valid.2.2⟩), e.eventsRev⟩
 
 def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     Plan (Edit cfg b × Queue) := do

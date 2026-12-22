@@ -22,7 +22,7 @@ variable {cfg : Config} {b : Board}
 def koSide (e : Edit cfg b) (p : Seat) : Edit cfg b :=
   let s := e.board p
   ⟨e.board.set p { s with zones := s.zones.clearField }, fun h =>
-    (e.keep h).set ((e.keep h p).zones (Zones.clearField_perm _) (e.keep h p).2.2.2.2)⟩
+    (e.keep h).set ((e.keep h p).zones (Zones.clearField_perm _) (e.keep h p).2.2.2.2), e.eventsRev⟩
 
 def koAll (e : Edit cfg b) := (e.koSide .first).koSide .second
 
