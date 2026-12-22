@@ -4,7 +4,9 @@
 
 [対戦記録の定理](../NarutoCard/Tests/RegisteredPaths.lean) `Fixture.Paths.registered_coverage` は、登録した各番号について、初期配置からそのカードを使い、効果を解決して同じターンのメインフェイズに戻れる記録が少なくとも1つあることを示す。番号の一覧は登録表と重複回数まで一致する。
 
-[記録の検査](../NarutoCard/Tests/ExampleRun.lean)では、対象の1手で実際に使う個体の番号、版、カード定義を照合する。自動処理、応答、選択を含む記録のどの位置でも、[直前までの再生で到達する状態に対して `Covered` と `Step` が成り立ち、遷移先も整合する](../NarutoCard/Game/Replay.lean)。別の手順で到達した局面についても、[選択の全入力](../NarutoCard/Game/ChoiceCoverage.lean)や[応答のパス](../NarutoCard/Game/PassCoverage.lean)などは判定条件を証明した。全局面・全入力を扱う証明は未完成。
+[記録の検査](../NarutoCard/Tests/ExampleRun.lean)では、対象の1手で実際に使う個体の番号、版、カード定義を照合する。自動処理、応答、選択を含む記録のどの位置でも、[直前までの再生で到達する状態に対して `Covered` と `Step` が成り立ち、遷移先も整合する](../NarutoCard/Game/Replay.lean)。
+
+任意の手順で到達した局面については、[全入力の判定条件](../NarutoCard/Game/InputCoverage.lean)を証明した。`Input.Known` が成立すれば成功か違反に決まり、成立しなければ未裁定か未対応になる。[次の手がある条件](../NarutoCard/Game/AnyStep.lean)には、パスが保留されても追加のサポートを発動できる場合を含む。
 
 | 検証する手順 | 番号数 | 記録の前提 |
 | --- | ---: | --- |
@@ -16,7 +18,7 @@
 
 体験会の山札は[検証用の配分](../NarutoCard/Tests/Integrated.lean)を使った。N-007とSP-001は1回の通常登場で両方を使うので、同じ入力列をそれぞれの番号で照合している。手作業で組んだ[局面単位の検査](../NarutoCard/Tests/Witness.lean)も別に残した。局面を固定した境界例と、初期配置から進める例を使い分ける。
 
-[拒否例の定理](../NarutoCard/Tests/Boundaries.lean) `Fixture.Paths.registered_boundary` は、各番号の成功例と同じ局面で、支払う枚数や選ぶ個体を変えた手を検査する。想定した理由で拒否されることと、その入力ではどの状態にも遷移できないことを示した。詳しい条件と再検査の方法は[設計と実装の照合結果](design-review.md)を参照。
+[拒否例の定理](../NarutoCard/Tests/Boundaries.lean) `Fixture.Paths.registered_boundary` は、各番号の成功例と同じ局面で、支払う枚数や選ぶ個体を変えた手を検査する。想定した理由で拒否されることと、その入力ではどの状態にも遷移できないことを示した。[`registered_replay`](../NarutoCard/Tests/RegisteredReplay.lean) は、後続の入力を変えても最初の拒否理由が変わらないことを保証する。詳しい条件と再検査の方法は[設計と実装の照合結果](design-review.md)を参照。
 
 ## 能力と境界例
 
@@ -48,4 +50,4 @@
 1. [調査記録](rules-research.md)に発表日、対象版、本文の参照先を追記する。公式の全番号を `Cards.omissions` に渡し、未登録の番号を特定する。同じ番号でも版と本文は別に照合する。
 2. [裁定の設定](../NarutoCard/Model/Catalog.lean)と関連する規則を更新する。例えば山札切れは [`cycle_last` と `select_empty`](../NarutoCard/Effects/Leader.lean)、初回の疾走は [`first_haste`](../NarutoCard/Rules/Attack.lean) から確認できる。使用済みサポートの移動先には現在、トラッシュと除外を指定できる。[解決処理](../NarutoCard/Effects/Resolve.lean)で扱えない移動先が公式に示された場合は規則を追加する。
 3. 本文の各能力について、必要な入力と処理、発動できない条件、解決後の状態を対応付ける。代表局面を追加し、`lake build` で定理と具体例を再検査する。
-4. [設計§7](design.md)に従って、対象版で到達しうる状態と該当する全入力について `Covered` を示す。進行用に選んだ入力だけを対象にする [`CoversStrategy`](../NarutoCard/Game/Progress.lean) よりも広い範囲が必要になる。
+4. [設計§7](design.md)に従って、対象版で到達しうる状態と該当する全入力について `Covered` を示す。[`Reachable.covered_iff_known`](../NarutoCard/Game/InputCoverage.lean) を使えば、対象版で各入力に必要な情報がそろうかを調べられる。進行用に選んだ入力だけを対象にする [`CoversStrategy`](../NarutoCard/Game/Progress.lean) よりも広い範囲が必要になる。
