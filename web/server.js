@@ -26,21 +26,41 @@ export function server(iceServers=[],iceTransportPolicy="all") {
     const {op,room,secret,message} = body
     const now=Date.now()
     for (const [id,r] of rooms) if(now-r.last > 30*60_000) rooms.delete(id)
+    if (op==="list") {
+      const open=[]
+      for(const [room,r] of rooms) if(r.listing && r.invite && now-r.last<30000)
+        open.push({room,name:"この端末のプレイヤー",...r.listing})
+      return reply(200,open)
+    }
     if (op==="create") {
       if (rooms.size>=128) return reply(503)
       const id=token(), host=token(), invite=token()
-      rooms.set(id,{host,invite,last:now,queue:[[],[]],wait:[]})
-      return reply(200,{room:id,secret:host,invite,iceServers,iceTransportPolicy})
+      let listing
+      if(body.listing!==undefined) {
+        const {mode,hostSeat,starter}=body.listing ?? {}
+        if(!["deal","scene"].includes(mode) || ![0,1].includes(hostSeat) || ![0,1].includes(starter)) return reply(400)
+        listing={mode,hostSeat,starter:mode==="scene"?0:starter}
+      }
+      rooms.set(id,{host,invite,listing,last:now,queue:[[],[]],wait:[]})
+      return reply(200,{room:id,secret:host,invite,listed:!!listing,iceServers,iceTransportPolicy})
     }
     const r=rooms.get(room)
-    if (!r || typeof secret!=="string") return reply(403)
-    if (op==="join") {
-      if (r.invite!==secret) return reply(403)
+    if (!r) return reply(op==="enter"?409:403)
+    if(op==="cancel" && secret===r.host) {
+      if(r.guest) return reply(409)
+      rooms.delete(room)
+      r.wait[0]?.(null)
+      return reply(200,{ok:true})
+    }
+    if (op==="join" || op==="enter") {
+      if(op==="enter" && (!r.listing || !r.invite || now-r.last>=30000)) return reply(409)
+      if(op==="join" && (!r.invite || r.invite!==secret)) return reply(403)
       r.invite=null
       r.guest=token()
       r.last=now
       return reply(200,{room,secret:r.guest,iceServers,iceTransportPolicy})
     }
+    if(typeof secret!=="string") return reply(403)
     const side=r.host===secret?0:r.guest===secret?1:-1
     if(side<0) return reply(403)
     r.last=now
