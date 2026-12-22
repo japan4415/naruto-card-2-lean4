@@ -46,3 +46,4 @@ import NarutoCard.Game.CombatStep
 import NarutoCard.Game.Coverage
 import NarutoCard.Game.ActionProof
 import NarutoCard.Game.DrawStep
+import NarutoCard.Effects.EXProof
