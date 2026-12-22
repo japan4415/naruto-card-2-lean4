@@ -42,15 +42,21 @@ async function open(url="/") {
   return f
 }
 const card=(f,key)=>q(f,'#table [data-key="'+key+'"]')
-const stats=b=>[...b.querySelectorAll(".damage,.power,.cost")].map(el=>el.textContent).join(" ")
+const stats=b=>[...b.querySelectorAll(".damage,.power,.cost,.ex")].map(el=>el.textContent).join(" ")
 function checkCorners(b,expected) {
-  check(stats(b)===expected,b.dataset.key+" のDMG・POW/HP・必要チャクラ")
-  const dmg=b.querySelector(".damage"), power=b.querySelector(".power"), cost=b.querySelector(".cost")
+  check(stats(b)===expected,b.dataset.key+" のDMG・POW/HP・必要チャクラ・EX")
+  const dmg=b.querySelector(".damage"), power=b.querySelector(".power"), badge=b.querySelector(".cost,.ex")
   check(dmg.offsetTop===0 && dmg.offsetLeft===0 && power.offsetTop===0 &&
     dmg.offsetWidth<=power.offsetLeft+1 && Math.abs(power.offsetLeft+power.offsetWidth-b.clientWidth)<=1,
     b.dataset.key+" の左上と右上")
-  if(cost) check(cost.offsetLeft===0 && Math.abs(cost.offsetTop+cost.offsetHeight-b.clientHeight)<=1 &&
-    b.getAttribute("aria-label").includes("チャクラ "+cost.textContent+"枚"),b.dataset.key+" の左下")
+  if(badge) {
+    const label=badge.classList.contains("ex")?"EX":"チャクラ "+badge.textContent+"枚"
+    check(badge.offsetLeft===0 && Math.abs(badge.offsetTop+badge.offsetHeight-b.clientHeight)<=1 &&
+      b.getAttribute("aria-label").includes(label),b.dataset.key+" の左下")
+    const mark=b.querySelector(".check")
+    if(b.classList.contains("picked")) check(mark && mark.offsetTop>=power.offsetHeight &&
+      mark.offsetLeft>=badge.offsetWidth,"選択印と左下の表示")
+  }
 }
 async function checkImages(f) {
   const faces=[...f.contentDocument.querySelectorAll("#table .face,#table .summon")]
@@ -66,7 +72,7 @@ async function checkImages(f) {
       !b.innerText.includes(number) && !b.querySelector(".no").offsetHeight,"番号が画像に重ならない")
     check(url && b.querySelector("img").src===url,"表向きの札と画像URLの対応")
   }
-  check(!q(f,":is(.back,.energy) :is(img,.damage,.power,.cost)"),"裏向きの札に画像や数値がある")
+  check(!q(f,":is(.back,.energy) :is(img,.damage,.power,.cost,.ex)"),"裏向きの札に画像や数値、EXがある")
   return faces.map(b=>b.querySelector("img"))
 }
 const context=(f,node)=>!node.dispatchEvent(new f.contentWindow.MouseEvent("contextmenu",
@@ -104,8 +110,7 @@ async function solo() {
     original.every(img=>img.src.startsWith("https://torecadesk.com/wp-content/uploads/")),
     "表向きの札の画像URL")
   checkCorners(card(f,"xF0"),"2 11/8")
-  checkCorners(card(f,"H3"),"4 10/11")
-  checkCorners(card(f,"H4"),"1 4/5 2")
+  checkCorners(card(f,"H0"),"3 7/7")
   checkCorners(card(f,"L"),"1 3/17")
   checkCorners(card(f,"xL"),"1 3/15 1")
   const restedSummon=q(f,"#table .summon.rest"), summonBox=restedSummon.getBoundingClientRect()
@@ -131,11 +136,10 @@ async function solo() {
   checkIdentity(f,"うちはイタチ","N-013","火 / 幻","うちは一族 / 暁")
   card(f,"H3").click()
   checkIdentity(f,"うちはサスケ","N-014","火 / 雷","うちは一族 / 鷹")
+  checkCorners(card(f,"H3"),"4 10/11 EX")
   card(f,"H4").click()
   checkIdentity(f,"うちはサスケ","N-015","雷","うちは一族")
-  const picked=card(f,"H4"), mark=picked.querySelector(".check")
-  check(mark.offsetTop>=picked.querySelector(".power").offsetHeight &&
-    mark.offsetLeft>=picked.querySelector(".cost").offsetWidth,"選択印が数値を隠す")
+  checkCorners(card(f,"H4"),"1 4/5 2")
   card(f,"xL").click()
   checkIdentity(f,"うずまきナルト","N-001","風","人柱力 / 木ノ葉隠れの里 / 第七班")
   click(f,"選択を取り消す")
