@@ -1,6 +1,10 @@
-import NarutoCard.Rules.Chakra
-import NarutoCard.Rules.Deck
-import NarutoCard.Rules.Turn
+module
+
+public import NarutoCard.Rules.Chakra
+public import NarutoCard.Rules.Deck
+public import NarutoCard.Rules.Turn
+
+@[expose] public section
 
 namespace NarutoCard
 

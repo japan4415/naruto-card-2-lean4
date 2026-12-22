@@ -1,4 +1,8 @@
-import NarutoCard.Effects.Leader
+module
+
+public import NarutoCard.Effects.Leader
+
+@[expose] public section
 
 namespace NarutoCard
 

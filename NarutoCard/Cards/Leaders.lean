@@ -1,4 +1,8 @@
-import NarutoCard.Cards.Power
+module
+
+public import NarutoCard.Cards.Power
+
+@[expose] public section
 
 namespace NarutoCard.Cards
 -- Public leaders, research §5. Only the destination of the chosen hand card differs

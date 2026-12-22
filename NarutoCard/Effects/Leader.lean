@@ -1,4 +1,8 @@
-import NarutoCard.Effects.Power
+module
+
+public import NarutoCard.Effects.Power
+
+@[expose] public section
 
 namespace NarutoCard.Edit
 variable {cfg : Config} {b : Board}

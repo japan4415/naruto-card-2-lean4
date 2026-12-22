@@ -1,5 +1,9 @@
-import NarutoCard.Effects.Support
-import NarutoCard.Effects.KO
+module
+
+public import NarutoCard.Effects.Support
+public import NarutoCard.Effects.KO
+
+@[expose] public section
 
 namespace NarutoCard
 
