@@ -45,7 +45,9 @@ LEAN
 
 `step` は成功時だけ新しい盤面を返す。`illegal` は既知の前提違反、`unresolved` は裁定待ち、`unsupported` は未登録データや未対応の処理を表す。`reachable_progress` は、終局前の到達可能な盤面で、次に選ぶ入力が対応範囲内なら合法な遷移先が存在することを示す。保留中の操作の前提は `pending_ready` で盤面の整合性から導く。対戦や効果の連鎖が必ず終わるとは主張しない。
 
-[設計と実装の照合結果](docs/design-review.md)には、到達局面ごとにどの入力を判定できるかをまとめた。山札切れについては、[2枚引くところで1枚しか残っていない例](NarutoCard/Tests/ShortDraw.lean)と、[最後の1枚を登場させて次のカードを公開できない例](NarutoCard/Tests/EmptyReveal.lean)を、初期配置からの記録で検査している。
+[全入力の定理](NarutoCard/Game/InputCoverage.lean)では、到達した各局面で入力を判定できる条件と、その手が成功する条件を証明した。[行動が許可されれば勝敗判定と整合性検査も通る](NarutoCard/Game/ActionCompletion.lean)。[対戦記録の再生条件](NarutoCard/Game/RecordCriteria.lean)と[最初に失敗した手の特定](NarutoCard/Game/RecordFailure.lean)にも使える。
+
+[次の手がある条件](NarutoCard/Game/AnyStep.lean)には、[パスが保留されてもサポートを追加発動できる例](NarutoCard/Tests/AlternativeReply.lean)が含まれる。山札切れについては、[2枚引くところで1枚しか残っていない例](NarutoCard/Tests/ShortDraw.lean)と、[最後の1枚を登場させて次のカードを公開できない例](NarutoCard/Tests/EmptyReveal.lean)を、初期配置からの記録で検査している。
 
 次のコマンドで、登録番号ごとの入力数と、記録の検証に使った公理を確認できる。自動処理と選択もそれぞれ1入力に数える。
 
@@ -55,6 +57,9 @@ import Tests
 open NarutoCard.Fixture.Paths
 #eval paths.map fun x => (x.number, x.whole.inputs.length)
 #print axioms registered_coverage
+#print axioms registered_replay
+#print axioms NarutoCard.Reachable.step_iff_known
+#print axioms NarutoCard.Reachable.any_step_iff
 LEAN
 ```
 
