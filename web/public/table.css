@@ -89,6 +89,9 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 #mat .picked {outline:.36cqw solid #1b1d34;outline-offset:.2cqw;z-index:4}
 .check {position:absolute;right:-1.5cqw;top:-1.25cqw;display:grid;place-items:center;width:3.2cqw;height:3.2cqw;border-radius:100%;background:var(--ink);border:2px solid white;font-size:2cqw}
 #mat .target {outline:.4cqw solid #bd4b00;outline-offset:.24cqw}
+#mat .candidate:not(.picked) {outline:2px dashed #1b1d34;outline-offset:.2cqw}
+#mat .candidate:focus-visible {outline-color:#4836d6}
+#mat .field.drop:empty:before {content:"登場";color:#7e3600}
 #mat .drop {background-color:#ffce862e;box-shadow:inset 0 0 0 2px #c96312;cursor:pointer}
 #line {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .hand {min-height:16.7cqw;padding:1.5cqw 1cqw 0;justify-content:safe center;overflow-x:auto}
