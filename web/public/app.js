@@ -1,5 +1,5 @@
 import { signal, link } from "./rtc.js"
-import { engine, Match } from "./host.js"
+import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards } from "./draw.js"
 
 const $ = s => document.querySelector(s)
@@ -438,28 +438,45 @@ async function connect(host) {
       await initializing
       await game.tail
       if(match!==game || !game.connected)return
-      const last=game.lastId?.[guestSeat]??0
-      if(!wire.write({type:"sync",last,receipt:game.receipts[guestSeat].get(last)?.result,frame:game.frame(guestSeat)}))return
+      if(!wire.write(game.snapshot(guestSeat)))return
       synced=connected=true
       receive(game.frame(hostSeat))
     },
     async message(data,reply) {
       if(host) {
+        if (synced && data?.type==="resync" && data.matchId===game.id) {
+          await game.tail
+          reply(game.snapshot(guestSeat))
+          return
+        }
         if(!synced || data?.type!=="intent" || !Number.isSafeInteger(data.requestId))return
         const result=await game.submit(guestSeat,data)
         reply({type:"result",id:data.requestId,result})
       } else if(data.type==="sync") {
+        if(synced || delivery(frame,data.frame,true)!=="apply") return
         const unconfirmed=sessionStorage.getItem(pendingKey)
         lastRequest=Math.max(lastRequest,data.last)
         synced=connected=true
         receive(data.frame)
         if(unconfirmed) {
           const accepted=Number(unconfirmed)===data.last && data.receipt?.ok
+          if(pending && pending.id===data.last && data.receipt) {
+            pending.resolve(data.receipt)
+            pending=null
+          }
           tell(accepted?"切断前の操作は反映済みです。":"切断前の操作は未反映です。盤面を確認してください。")
           sessionStorage.removeItem(pendingKey)
         }
-      } else if(synced && data.type==="frame")receive(data)
-      else if(data.type==="result" && pending && data.id===pending.id){
+      } else if(synced && data.type==="frame") {
+        const decision=delivery(frame,data)
+        if(decision==="apply")receive(data)
+        if(decision==="sync") {
+          synced=connected=false
+          release()
+          cancel()
+          wire.write({type:"resync",matchId:frame.matchId,seq:frame.seq})
+        }
+      } else if(data.type==="result" && pending && data.id===pending.id){
         sessionStorage.removeItem(pendingKey)
         pending.resolve(data.result)
         pending=null
