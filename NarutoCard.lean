@@ -93,3 +93,4 @@ import NarutoCard.Game.SupportCoverage
 import NarutoCard.Game.PlayerCoverage
 import NarutoCard.Game.PendingResources
 import NarutoCard.Game.ResolutionResources
+import NarutoCard.Game.ResolutionQueue
