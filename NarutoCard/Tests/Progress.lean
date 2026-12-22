@@ -58,11 +58,19 @@ private def departed := { attack with target := ⟨id2 8, 0⟩ }
 
 private def pending : Activation := ⟨0, reply, [], [.deploy, .stop], false⟩
 
-private def checkRecord (a : Activation) :=
+private def reserved (cards spent : List CardId) : Board :=
+  let s := board .second
+  let zones := cards.foldl (fun z c => z.transfer .hand .support c) s.zones
+  board.set .second { s with zones, chakra := { s.chakra with spent } }
+
+private def checkRecord (a : Activation) (b := reserved [id2 7] [id2 2]) :=
   let cfg := install demo (id2 7) "N-008" Cards.n008
-  (Control.window { window with pending := [a] }).valid cfg third board
+  (Control.window { window with pending := [a] }).valid cfg third b
 
 #guard checkRecord pending
+#guard !checkRecord pending (reserved [] [id2 2])
+#guard !checkRecord pending (reserved [id2 7] [])
+#guard !checkRecord pending (reserved [id2 7] [id2 3])
 #guard !checkRecord { pending with ops := [.heal 10] }
 #guard !checkRecord { pending with reply := { reply with cost := [id1 2] } }
 #guard !checkRecord { pending with reply := { reply with cost := [] } }
@@ -74,7 +82,8 @@ private def checkRecord (a : Activation) :=
 private def pairValid (card cost : CardId) :=
   let cfg := install (install demo (id2 7) "N-008" Cards.n008) (id2 8) "N-008" Cards.n008
   let second := { pending with serial := 1, reply := { reply with card, cost := [cost] } }
-  (Control.window { window with pending := [second, pending] }).valid cfg third board
+  (Control.window { window with pending := [second, pending] }).valid cfg third
+    (reserved [id2 7, id2 8] [id2 2, id2 3])
 
 #guard pairValid (id2 8) (id2 3)
 #guard !pairValid (id2 7) (id2 3)

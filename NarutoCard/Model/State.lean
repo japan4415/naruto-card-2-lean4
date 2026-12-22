@@ -91,6 +91,13 @@ instance (cfg : Config) (a : Activation) : Decidable (a.recorded cfg) := by
   dsimp only
   infer_instance
 
+/-- In the current operation set only the resolving support can leave
+    its slot or be refunded. Its record is then removed from the queue. -/
+def Activation.committed (b : Board) (a : Activation) : Bool :=
+  let s := b a.reply.card.owner
+  (s.zones .support).contains a.reply.card &&
+    a.reply.cost.all (fun c => s.chakra.face c == some .down)
+
 def Control.activations : Control → List Activation
   | .window w => w.pending
   | .resolving a q => a :: q.pending
@@ -101,14 +108,16 @@ def Control.valid (cfg : Config) (t : Turn) (b : Board) (c : Control) : Bool :=
   c.aligned t b && c.ids.all (fun id => (cfg.roster id.owner).all.contains id) &&
     c.activations.all (fun a => decide (a.recorded cfg)) &&
     decide (c.activations.map (fun a => a.reply.card)).Nodup &&
-    decide (c.activations.flatMap (fun a => a.reply.cost)).Nodup
+    decide (c.activations.flatMap (fun a => a.reply.cost)).Nodup &&
+    c.activations.all (Activation.committed b)
 
 theorem Control.valid_spec {cfg : Config} {t : Turn} {b : Board} {c : Control} :
     c.valid cfg t b = true ↔ c.aligned t b = true ∧
       c.ids.all (fun id => (cfg.roster id.owner).all.contains id) = true ∧
       c.activations.all (fun a => decide (a.recorded cfg)) = true ∧
       (c.activations.map (fun a => a.reply.card)).Nodup ∧
-      (c.activations.flatMap (fun a => a.reply.cost)).Nodup := by
+      (c.activations.flatMap (fun a => a.reply.cost)).Nodup ∧
+      c.activations.all (Activation.committed b) = true := by
   simp only [valid, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
 
 def WellFormed (cfg : Config) (s : GameState) :=
@@ -118,6 +127,13 @@ theorem WellFormed.activation {cfg : Config} {s : GameState} {a : Activation}
     (wf : WellFormed cfg s) (mem : a ∈ s.control.activations) :
     a.recorded cfg :=
   of_decide_eq_true (List.all_eq_true.mp (Control.valid_spec.mp wf.2).2.2.1 a mem)
+
+theorem WellFormed.committed {cfg : Config} {s : GameState} {a : Activation}
+    (wf : WellFormed cfg s) (mem : a ∈ s.control.activations) :
+    a.reply.card ∈ (s.board a.reply.card.owner).zones .support ∧
+    ∀ c ∈ a.reply.cost, (s.board a.reply.card.owner).chakra.face c = some .down := by
+  have checked := List.all_eq_true.mp (Control.valid_spec.mp wf.2).2.2.2.2.2 a mem
+  simpa [Activation.committed] using checked
 
 theorem Activation.recorded.text {cfg : Config} {a : Activation} (h : a.recorded cfg) :
     ∃ ability, (cfg.card a.reply.card).bind CardDef.support = some ability ∧
