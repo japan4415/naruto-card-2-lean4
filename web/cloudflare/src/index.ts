@@ -41,10 +41,10 @@ export default {
       if(!(await env.AUTH_LIMIT.limit({key:ip})).success) return reject(429)
       return auth(request,env.DB,url)
     }
-    if (!(await env.ROOM_LIMIT.limit({key:ip})).success) return reject(429)
-    const user=await account(env.DB,request)
-    if(!user) return reject(401)
     if (request.method==="GET" && request.headers.get("Upgrade")?.toLowerCase()==="websocket") {
+      if(!(await env.ROOM_LIMIT.limit({key:ip})).success) return reject(429)
+      const user=await account(env.DB,request)
+      if(!user) return reject(401)
       const room=url.pathname.split("/")[2]
       if(!isToken(room) || url.pathname!=="/signal/"+room) return reject(400)
       const headers=new Headers(request.headers)
@@ -58,6 +58,11 @@ export default {
     const size=Number(request.headers.get("Content-Length"))
     if(!Number.isInteger(size) || size<1 || size>1024) return reject(413)
     const body=await request.json<{op?:string,room?:string,secret?:string,listing?:unknown}>().catch(()=>null)
+    // Browsers polling the list must not consume the join/reconnect allowance.
+    const bucket=body?.op==="list"?"list:"+ip:ip
+    if(!(await env.ROOM_LIMIT.limit({key:bucket})).success) return reject(429)
+    const user=await account(env.DB,request)
+    if(!user) return reject(401)
     if(body?.op==="list") return json(await listings(env.DB,user.id))
     if(!body?.op || !["create","join","resume","enter","cancel"].includes(body.op)) return reject(400)
     const id=body.op==="create"?token():body.room
