@@ -71,3 +71,4 @@ import NarutoCard.Game.TwinCoverage
 import NarutoCard.Game.ChoiceCoverage
 import NarutoCard.Game.OpOpponent
 import NarutoCard.Game.ResolutionChoice
+import NarutoCard.Game.EXChoice
