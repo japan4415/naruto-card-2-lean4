@@ -249,7 +249,8 @@ async function send(kind, extra={}) {
   if (sending || drawTimer || !connected || frame.stopped) return
   const {matchId,seq,view} = frame
   const keyboard=document.activeElement?.matches("main button:focus-visible")
-  const action={kind,source:ui.source,targets:ui.targets,cost:ui.cost,...extra}
+  // Passing never plays the inspected card, which can be an opponent's support.
+  const action=kind==="pass" ? {kind} : {kind,source:ui.source,targets:ui.targets,cost:ui.cost,...extra}
   const request={type:"intent",matchId,baseSeq:seq,requestId:++lastRequest,action}
   sending=true
   tell("")
