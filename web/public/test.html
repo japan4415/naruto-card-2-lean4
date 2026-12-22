@@ -37,7 +37,29 @@ try {
     }
     const v = game.frame(0).view
     if (v.winner!==1 || v.self.deck!==0 || v.seq!==98 || v.player!==null) throw Error("終局")
-    report.textContent += "\nPASS  " + cases.length + " 件と山札切れの終局"
+    const practice=new Match(runtime,()=>{})
+    await practice.open("ordered")
+    const path=[
+      {kind:"summon",source:"H1"},
+      {kind:"support",source:"H1",targets:["F0"],cost:[0]},
+      {kind:"pass"},{kind:"pass"},
+      {kind:"main",targets:["F0"],cost:[1]},
+      {kind:"end"},{kind:"end"},
+      {kind:"main",targets:["F0"],cost:[2]},
+      {kind:"end"},{kind:"end"},{kind:"recharge"}
+    ]
+    const counts=[]
+    for (const [requestId,action] of path.entries()) {
+      const {seq,player}=practice.frame(0).view
+      const result=await practice.submit(player,{action,requestId,matchId:practice.id,baseSeq:seq})
+      if (!result.ok || practice.stopped) throw Error("チャクラの検査 "+requestId)
+      const {self}=practice.frame(0).view
+      if ([7,9,10].includes(requestId)) counts.push(self.chakra.filter(Boolean).length)
+      if (requestId===3 && self.field.find(c=>c.number==="N-007")?.position!==0) throw Error("前列の位置")
+    }
+    const {self}=practice.frame(0).view
+    if (counts.join()!=="2,2,5" || !self.leader.rest || self.life!==15) throw Error("回復の結果")
+    report.textContent += "\nPASS  " + cases.length + " 件、山札切れの終局、チャクラ "+counts.join(" → ")
   } finally {
     runtime.close()
   }
