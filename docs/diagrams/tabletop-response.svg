@@ -7,95 +7,140 @@
   <defs>
     <style>
       text { font: 500 16px system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif;
-        fill: #edf5ed; text-anchor: middle; dominant-baseline: central }
+        fill: #fff; text-anchor: middle; dominant-baseline: central }
       .s { font-size: 14px }
       .b { font-weight: 700 }
-      .lg { font-size: 23px; font-weight: 700 }
-      .xl { font-size: 32px; font-weight: 700 }
-      .soft { fill: #abc8c5 }
-      .ink { fill: #113b39 }
-      .mint { fill: #96eed2 }
-      .amber { fill: #ffd19b }
+      .lg { font-size: 23px; font-weight: 800 }
+      .xl { font-size: 32px; font-weight: 800 }
+      .ink { fill: #1b1e2c }
+      .soft { fill: #515565 }
+      .muted { fill: #c5c9da }
+      .amber { fill: #ffad48 }
       .start text, text.start { text-anchor: start }
-      .wire { fill: none; stroke: #4f7875; stroke-width: 1.5 }
-      .rule { stroke: #375956; stroke-width: 1 }
+      .stat { font: italic 900 25px 'Arial Narrow', system-ui, sans-serif }
+      .code { font: italic 800 15px system-ui, sans-serif; fill: #171927 }
+      .wire { fill: none; stroke: #aaa9a4; stroke-width: 1.5 }
+      .rule { fill: none; stroke: #c4bfb7; stroke-width: 1 }
     </style>
-    <linearGradient id="felt" x2="0" y2="1">
-      <stop stop-color="#1d4147"/><stop offset=".5" stop-color="#123336"/>
-      <stop offset="1" stop-color="#19483f"/>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#efece6"/><stop offset=".45" stop-color="#fcfbf6"/>
+      <stop offset="1" stop-color="#efece6"/>
     </linearGradient>
-    <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse">
-      <path d="M0 0 12 12M-6 6 0 12M6 0 12 6" fill="none" stroke="#709997" stroke-opacity=".22"/>
+    <pattern id="grain" width="196" height="140" patternUnits="userSpaceOnUse">
+      <path d="M0 140 196 0H102L0 73ZM196 56 79 140H96L196 68Z" fill="#847b6e" opacity=".04"/>
     </pattern>
+    <linearGradient id="silver" x2=".8" y2="1">
+      <stop stop-color="#aaaeb9"/><stop offset=".48" stop-color="#e7e7e6"/>
+      <stop offset="1" stop-color="#9c9fa9"/>
+    </linearGradient>
+    <linearGradient id="flame" x2=".45" y2="1">
+      <stop stop-color="#ffb126"/><stop offset="1" stop-color="#ed5a0b"/>
+    </linearGradient>
     <g id="slot">
       <rect x="-35" y="-46" width="70" height="92" rx="7" class="wire" stroke-dasharray="5 5"/>
     </g>
+    <g id="stock">
+      <rect x="-34" y="-44" width="70" height="92" rx="6" fill="#191829" opacity=".21"/>
+      <rect x="-35" y="-46" width="70" height="92" rx="6" fill="#fff" stroke="#a7a7ac"/>
+    </g>
     <g id="back">
-      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#172f40" stroke="#8eafbb" stroke-width="1.5"/>
-      <rect x="-29" y="-40" width="58" height="80" rx="3" fill="url(#weave)" stroke="#466270"/>
-      <path d="M0-18 14 0 0 18-14 0Z M0-9 7 0 0 9-7 0Z" stroke="#96b6bf" fill="none" stroke-width="2"/>
+      <use href="#stock"/>
+      <rect x="-32" y="-43" width="64" height="86" rx="4" fill="url(#silver)" stroke="#8a8c95"/>
+      <path d="M-32-17 -6-43H14L-32 3ZM32 17 6 43H-14L32-3Z" fill="#fff" opacity=".45"/>
+      <path d="M-27-38H27V38H-27Z M-24-35H24V35H-24Z" fill="none" stroke="#fff" opacity=".85"/>
+      <path d="M0-22 18 0 0 22-18 0Z" fill="#292c3d"/>
+      <path d="M-7 6 2-12 0-2 7-6-2 12 0 2Z" fill="#fff"/>
     </g>
     <g id="deck">
       <use href="#back" x="5" y="5"/><use href="#back" x="2.5" y="2.5"/><use href="#back"/>
-      <rect x="-28" y="-32" width="56" height="64" rx="4" fill="#172f40"/>
-      <text y="-16" class="s soft">山札</text>
+      <path d="M-28-29H28V17L16 29H-28Z" fill="#252735"/>
+      <text y="-15" class="s">山札</text>
     </g>
     <g id="energy">
-      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#f7e9c9" stroke="#fff6df"/>
-      <circle r="20" fill="none" stroke="#bb733d" stroke-width="3"/>
-      <path d="M0-15 7-4-1 0 5 7-5 15-11 3-5-1-8-7Z" fill="#bb733d"/>
+      <use href="#stock"/>
+      <rect x="-32" y="-43" width="64" height="86" rx="4" fill="url(#flame)"/>
+      <path d="M-32-7 8-43H21L-32 1ZM32 5-11 43H-24L32-3Z" fill="#ffe283" opacity=".38"/>
+      <circle r="23" fill="none" stroke="#fff6d9"/>
+      <circle r="20" fill="#fffaf0"/>
+      <path d="M-12 5-3-16-4-4 4-10 1-2 13-9 5 9-6 16-3 6Z" fill="#ed6913"/>
     </g>
     <g id="spent">
-      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#493d36" stroke="#bc956d"/>
-      <rect x="-29" y="-40" width="58" height="80" rx="3" fill="url(#weave)" stroke="#8c7055"/>
-      <text class="amber b">済</text>
+      <use href="#back"/>
+      <circle r="22" fill="#343747"/>
+      <text class="b">済</text>
     </g>
     <g id="summon">
-      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#192932" stroke="#d3c6aa" stroke-width="2"/>
-      <rect x="-28" y="-39" width="56" height="78" rx="2" fill="none" stroke="#6f736a"/>
-      <text class="b">登場</text>
+      <use href="#stock"/>
+      <rect x="-32" y="-43" width="64" height="86" rx="4" fill="#20212c"/>
+      <path d="M-32-13-3-43H7L-32-7ZM32 13 3 43H-7L32 7Z" fill="#494959"/>
+      <path d="M-32-22-11-43H-6L-32-17ZM32 22 11 43H6L32 17Z" fill="#ff941b"/>
     </g>
     <g id="leader">
-      <rect x="-35" y="-46" width="70" height="92" rx="6" fill="#ecf2db"/>
-      <text y="-28" class="s ink b">リーダー</text>
-      <path d="M-27-12H27" stroke="#779289"/>
-    </g>
-    <g id="hand">
-      <rect x="-57" y="-75" width="114" height="150" rx="9" fill="#e7ece0" stroke="#0c2c2c" stroke-width="2"/>
-      <rect x="-49" y="-40" width="98" height="105" rx="4" fill="#bed9cc"/>
-      <path d="M-49 50-13 7 2 26 21 0 49 40V65H-49Z" fill="#91bbad"/>
-      <circle cx="-26" cy="-14" r="11" fill="#f1f3dc"/>
+      <use href="#stock"/>
+      <rect x="-33" y="-44" width="66" height="88" rx="5" fill="currentColor"/>
+      <path d="M-28-39H28V-21H-28Z" fill="#181826" opacity=".31"/>
+      <path d="M-28-18H28V-14H-28Z" fill="#ff8915"/>
+      <path d="M-28-18H-8L-12-14H-28Z" fill="#201e28"/>
+      <path d="M-28-13H28V31L20 39H-28Z" fill="#fff"/>
+      <path d="M-28-13H28V16H-28Z" fill="#242532"/>
+      <text y="-30" class="s b">リーダー</text>
     </g>
     <g id="picked">
-      <rect x="-40" y="-50" width="80" height="100" rx="10" fill="none" stroke="#96eed2" stroke-width="3"/>
-      <circle cx="32" cy="-38" r="13" fill="#96eed2" stroke="#103934" stroke-width="2"/>
-      <path d="m26-38 4 4 8-9" fill="none" stroke="#103934" stroke-width="3"/>
+      <rect x="-40" y="-50" width="80" height="100" rx="9" fill="none" stroke="#191b31" stroke-width="3"/>
+      <circle cx="32" cy="-38" r="14" fill="#191b31" stroke="#fff" stroke-width="2"/>
+      <path d="m25-38 5 5 9-10" fill="none" stroke="#fff" stroke-width="3.5"/>
     </g>
     <g id="sheet">
-      <rect x="36" y="437" width="876" height="327" rx="18" fill="none" stroke="#486e69"/>
-      <rect x="47" y="447" width="646" height="100" rx="10" fill="#0a2426" fill-opacity=".36" stroke="#476f68"/>
+      <rect x="36" y="437" width="876" height="327" rx="14" fill="#fff" fill-opacity=".33" stroke="#e18a3e" stroke-width="1.5"/>
+      <rect x="47" y="447" width="646" height="100" rx="8" fill="#dfdcd5" fill-opacity=".43" stroke="#bbb6ae"/>
       <path d="M47 552H902M47 657H902M574 552V756M698 447V756M815 447V756" class="rule"/>
       <use href="#slot" x="100" y="605"/><use href="#slot" x="205" y="605"/>
       <use href="#slot" x="310" y="605"/><use href="#slot" x="415" y="605"/>
       <use href="#slot" x="520" y="605"/>
       <use href="#slot" x="757" y="710"/><use href="#slot" x="862" y="605"/>
     </g>
+    <!-- Original landscape motifs stand in for card art. -->
+    <g id="hand">
+      <rect x="-55" y="-72" width="114" height="150" rx="8" fill="#161724" opacity=".28"/>
+      <rect x="-57" y="-75" width="114" height="150" rx="8" fill="#fff" stroke="#94949f"/>
+      <rect x="-54" y="-72" width="108" height="144" rx="6" fill="#009dc2"/>
+      <path d="M-49-67H49V65H-49Z" fill="currentColor"/>
+    </g>
+    <g id="ridge">
+      <path d="M-49 7-21-17-9-9 12-32 49-8V43H-49Z" fill="#22253f" opacity=".44"/>
+      <path d="M-49-2-32 9-6-4 11 7 38-17 49-9V44H-49Z" fill="#22243a" opacity=".82"/>
+      <path d="M-49 24-27 11-19 13 32-8 0 10 49-3V42H-49Z" fill="#181924"/>
+      <path d="M-49 26 16 14-21 25 49 16V38H-49Z" fill="#fff" opacity=".34"/>
+    </g>
+    <g id="bolt">
+      <path d="M33-67-5-22 5-26-36 30 24-36 9-31 46-67Z" fill="#c2faff"/>
+      <path d="M34-67 1-27 15-32-29 20 20-35 6-30 41-67Z" fill="#fff"/>
+      <path d="M-2-20-31-34-19-21-42-27-11-16-24-29Z" fill="#d7fcff"/>
+    </g>
+    <g id="face">
+      <path d="M-49-67H-9L-49-16Z" fill="#fff"/>
+      <path d="M11-67H49V-28H4Z" fill="#fff"/>
+      <path d="M15-67H49V-31H8Z" fill="#006781"/>
+      <path d="M-49 33H49V55L42 65H-49Z" fill="#fff"/>
+      <path d="M-49 33H49V38H-49Z" fill="#ff8613"/>
+      <path d="M-49 33H-20L-24 38H-49Z M8 65 23 39H49V65Z" fill="#20212c"/>
+    </g>
   </defs>
-  <rect width="1360" height="960" fill="#0b2024"/>
-  <rect x="20" y="16" width="908" height="928" rx="24" fill="url(#felt)"/>
+  <rect width="1360" height="960" fill="#191b2a"/>
+  <rect x="20" y="16" width="908" height="928" rx="18" fill="url(#paper)"/>
+  <rect x="20" y="16" width="908" height="928" rx="18" fill="url(#grain)"/>
   <use href="#sheet" transform="rotate(180 474 418)"/>
   <use href="#sheet"/>
-  <!-- Upper seat, oriented towards the viewer's side. -->
-  <text x="56" y="44" class="start b">相手　先攻</text>
+  <text x="56" y="44" class="start b ink">相手　先攻</text>
   <text x="474" y="44" class="soft">手札　7 枚</text>
   <text x="883" y="44" class="s soft" style="text-anchor:end">チャクラ　4 / 5</text>
   <g transform="translate(86 231)"><text class="s soft">除外</text></g>
   <g transform="translate(191 126)"><text y="-11" class="s soft" style="font-size:12px">トラッシュ</text><text y="13" class="soft">0</text></g>
   <g transform="translate(191 231)"><use href="#deck"/><text y="12" class="lg">22</text></g>
-  <g transform="translate(312 231)"><use href="#leader"/><text y="7" class="lg ink">15</text><text y="31" class="s ink">N-001</text></g>
+  <g transform="translate(312 231)"><use href="#leader" color="#d60054"/><text y="1" class="stat">15</text><text y="27" class="code">N-001</text></g>
   <g transform="translate(312 126)">
-    <rect x="-45" y="-34" width="90" height="68" rx="6" fill="#192932" stroke="#d3c6aa" stroke-width="2"/>
-    <text y="-10" class="b">登場</text><text y="12" class="s soft">レスト</text>
+    <use href="#summon" transform="rotate(90)"/>
+    <text y="-11" class="b">登場</text><text y="12" class="s muted">レスト</text>
   </g>
   <use href="#energy" x="428" y="126"/><use href="#energy" x="533" y="126"/>
   <use href="#energy" x="638" y="126"/><use href="#energy" x="743" y="126"/>
@@ -103,71 +148,122 @@
   <text x="188" y="339" class="s soft">メイン</text>
   <text x="290" y="313" class="s soft start">キャラクター</text>
   <g transform="translate(536 339)">
-    <rect x="-46" y="-35" width="92" height="70" rx="6" fill="#ffcf9f"/>
-    <text y="-11" class="ink b">N-007</text><text y="13" class="ink s">POW 11</text>
+    <use href="#stock" transform="rotate(90)"/>
+    <rect x="-43" y="-32" width="86" height="64" rx="4" fill="#d60054"/>
+    <path d="M-38-27H38V-13L26-1H-38Z" fill="#fff"/>
+    <text y="-14" class="code">N-007</text><text y="14" class="b">POW 11</text>
   </g>
-  <text x="604" y="339" class="start amber b">レスト</text>
-  <path d="M47 418H901" stroke="#557d77" stroke-dasharray="3 8"/>
-  <text x="64" y="418" style="paint-order:stroke;stroke:#143638;stroke-width:12" class="s soft start">相手の手番　／　あなたの応答</text>
+  <text x="604" y="339" class="start ink b">レスト</text>
+  <path d="M47 418H901" stroke="#9d9a96" stroke-dasharray="3 8"/>
+  <text x="64" y="418" style="paint-order:stroke;stroke:#f9f8f3;stroke-width:12" class="s soft start">相手の手番　／　あなたの応答</text>
   <!-- The chosen target stays in its slot. -->
-  <path d="M536 378C536 452 636 435 636 540" stroke="#ffc183" stroke-width="4" fill="none"/>
-  <path d="M625 530 636 548 647 530Z" fill="#ffc183"/>
+  <path d="M536 378C536 452 636 435 636 540" stroke="#c34b00" stroke-width="4" fill="none"/>
+  <path d="M625 530 636 548 647 530Z" fill="#c34b00"/>
   <text x="76" y="475" class="s soft start">キャラクター</text>
   <text x="755" y="497" class="s soft">メイン</text>
   <g transform="translate(636 605)">
-    <rect x="-41" y="-51" width="82" height="102" rx="10" fill="none" stroke="#ffc183" stroke-width="3"/>
-    <use href="#leader"/><text y="7" class="lg ink">17</text><text y="31" class="s ink">N-012</text>
+    <rect x="-41" y="-51" width="82" height="102" rx="10" fill="none" stroke="#c34b00" stroke-width="3"/>
+    <use href="#leader" color="#009dc2"/><text y="1" class="stat">17</text><text y="27" class="code">N-012</text>
   </g>
   <g transform="translate(757 605)"><use href="#deck"/><text y="12" class="lg">23</text></g>
   <text x="862" y="605" class="s soft">除外</text>
   <g transform="translate(757 710)"><text y="-11" class="s soft" style="font-size:12px">トラッシュ</text><text y="13" class="soft">0</text></g>
   <use href="#summon" x="636" y="710"/>
+  <text x="636" y="710" class="b">登場</text>
   <use href="#back" x="100" y="605"/><use href="#picked" x="100" y="605"/>
   <text x="205" y="605" class="s soft">空き</text>
   <use href="#energy" x="100" y="710"/><use href="#picked" x="100" y="710"/>
   <use href="#energy" x="205" y="710"/><use href="#energy" x="310" y="710"/>
   <use href="#energy" x="415" y="710"/><use href="#energy" x="520" y="710"/>
-  <text x="56" y="790" class="start b">自分　後攻</text>
+  <text x="56" y="790" class="start b ink">自分　後攻</text>
   <text x="889" y="790" class="s soft" style="text-anchor:end">チャクラ　5 / 5</text>
   <text x="474" y="790" class="soft">手札　6 枚</text>
   <g transform="translate(244 884) rotate(-7.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-019</text>
+    <use href="#hand" color="#ee9a59"/>
+    <circle cx="1" cy="-23" r="20" fill="#ffefb3"/>
+    <use href="#ridge"/><path d="M-49 19 4-4-31 17 49-7-12 20Z" fill="#dc4d25"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">3</text>
+    <text x="30" y="-50" class="stat">7</text>
+    <text x="-17" y="51" class="code">N-019</text>
+    <text x="33" y="51" class="b">7</text>
   </g>
   <g transform="translate(336 877) rotate(-4.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-017</text>
+    <use href="#hand" color="#a09acd"/>
+    <use href="#ridge" transform="scale(-1 1)"/>
+    <path d="M-49 17Q49-7 6-30Q-17-44 10-67Q-2-49 22-33Q64 1-49 25Z" fill="#efe8ff"/>
+    <path d="M-43 3Q-4-8-19-26T-4-61Q-23-40-8-24T-43 3Z" fill="#4d3e70"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">1</text>
+    <text x="30" y="-50" class="stat">4</text>
+    <text x="-17" y="51" class="code">N-017</text>
+    <text x="33" y="51" class="b">7</text>
   </g>
   <g transform="translate(428 872) rotate(-1.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-013</text>
+    <use href="#hand" color="#38344c"/>
+    <circle cx="-2" cy="-19" r="26" fill="#f45253"/>
+    <use href="#ridge"/>
+    <path d="M-44-32-19-27-2-37-18-20ZM-1-10 14-18 35-14 14-13ZM-7-49 2-45 13-49 2-41Z" fill="#191727"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">2</text>
+    <text x="30" y="-50" class="stat">8</text>
+    <text x="-17" y="51" class="code">N-013</text>
+    <text x="33" y="51" class="b">8</text>
   </g>
   <g transform="translate(520 872) rotate(1.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-014</text>
+    <use href="#hand" color="#6660ae"/>
+    <use href="#ridge" transform="scale(-1 1)"/><use href="#bolt"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">4</text>
+    <text x="30" y="-50" class="stat">10</text>
+    <text x="-17" y="51" class="code">N-014</text>
+    <text x="33" y="51" class="b">11</text>
   </g>
   <g transform="translate(612 877) rotate(4.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-015</text>
+    <use href="#hand" color="#8dbbd6"/>
+    <circle cx="-6" cy="-26" r="19" fill="#eafaff"/>
+    <use href="#ridge"/><use href="#bolt" transform="scale(-1 1)"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">1</text>
+    <text x="30" y="-50" class="stat">4</text>
+    <text x="-17" y="51" class="code">N-015</text>
+    <text x="33" y="51" class="b">5</text>
   </g>
   <g transform="translate(704 884) rotate(7.5) scale(.84)">
-    <use href="#hand"/><text y="-57" class="ink b">N-016</text>
+    <use href="#hand" color="#6a9691"/>
+    <circle cx="4" cy="-22" r="20" fill="#edfae3"/>
+    <use href="#ridge" transform="scale(-1 1)"/>
+    <path d="M-49 9Q20-30 44-23Q23-24-49 19ZM-29 24Q8-8 49-6Q14-3-29 24Z" fill="#7fe6b6"/>
+    <use href="#face"/>
+    <text x="-34" y="-52" class="stat" style="fill:#006781">1</text>
+    <text x="30" y="-50" class="stat">5</text>
+    <text x="-17" y="51" class="code">N-016</text>
+    <text x="33" y="51" class="b">6</text>
   </g>
   <g class="start">
-    <text x="972" y="52" class="s soft">ターン 03　／　先攻のメイン</text>
-    <text x="972" y="104" class="xl">カットイン</text>
-    <text x="972" y="151" class="mint b">あなたが応答できます</text>
-    <path d="M972 186H1320M972 386H1320M972 650H1320" class="rule"/>
-    <text x="972" y="221" class="s soft">攻撃中</text>
-    <text x="972" y="265" class="lg">N-007　→　リーダー</text>
+    <text x="972" y="52" class="s muted">ターン 03　／　先攻のメイン</text>
+    <path d="M972 82H1160L1142 126H972Z M1168 82H1179L1161 126H1150Z M1186 82H1192L1174 126H1168Z" fill="#ff941b"/>
+    <text x="982" y="103" class="xl ink">カットイン</text>
+    <text x="972" y="155" class="b">あなたが応答できます</text>
+    <path d="M972 186H1320M972 386H1320M972 650H1320" stroke="#505368"/>
+    <text x="972" y="221" class="s muted">攻撃中</text>
+    <path d="M972 246H981L976 282H967Z" fill="#f02062"/>
+    <text x="994" y="265" class="lg">N-007　→　リーダー</text>
     <text x="972" y="310" class="amber b">追加の効果がなければ</text>
-    <text x="972" y="344" class="soft">DMG 2　／　ライフ 17 → 15</text>
-    <text x="972" y="424" class="s mint">自分だけに見える伏せ札</text>
-    <text x="972" y="467" class="lg">N-018</text>
+    <text x="972" y="344" class="muted">DMG 2　／　ライフ 17 → 15</text>
+    <text x="972" y="424" class="s muted">自分だけに見える伏せ札</text>
+    <path d="M972 448H981L976 484H967Z" fill="#00b7dc"/>
+    <text x="994" y="467" class="lg">N-018</text>
     <text x="972" y="510">このカードが登場し、解決時に</text>
     <text x="972" y="537">ライフを 2 増やす。</text>
-    <text x="972" y="589" class="b">チャクラ　1 / 1 枚を選択中</text>
-    <text x="972" y="620" class="s soft">発動を確定するまで支払いません。</text>
+    <text x="972" y="589" class="b amber">チャクラ　1 / 1 枚を選択中</text>
+    <text x="972" y="620" class="s muted">発動を確定するまで支払いません。</text>
   </g>
-  <rect x="972" y="686" width="348" height="62" rx="12" fill="#96eed2"/>
-  <text x="1146" y="717" class="ink b">発動する</text>
-  <rect x="972" y="762" width="348" height="58" rx="12" class="wire"/>
+  <rect x="972" y="686" width="348" height="62" rx="8" fill="#ff941b"/>
+  <path d="M1262 748 1293 686H1305L1274 748ZM1282 748 1313 686H1315L1319 690 1290 748Z" fill="#ffbd4c"/>
+  <text x="1146" y="717" class="ink b" style="font-size:19px">発動する</text>
+  <rect x="972" y="762" width="348" height="58" rx="8" class="wire"/>
   <text x="1146" y="791" class="b">パスする</text>
-  <text x="1146" y="858" class="soft">選択を取り消す</text>
-  <text x="1146" y="918" class="s soft">体験会の検証例　・　15 入力目の直後</text>
+  <text x="1146" y="858" class="muted">選択を取り消す</text>
+  <text x="1146" y="918" class="s muted">体験会の検証例　・　15 入力目の直後</text>
 </svg>
