@@ -99,6 +99,12 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
   rotate:var(--tilt);translate:0 var(--shift);transition:translate .13s,rotate .13s
 }
 .hand .card:is(:hover,:focus-visible,.picked) {rotate:0deg; translate:0 -1cqw;z-index:6}
+#table.opening .sheet {grid-template-rows:repeat(3,10cqw);padding-block:.5cqw}
+#table.opening .hand {gap:.9cqw;min-height:26cqw}
+#table.opening {padding-bottom:2.5cqw}
+#table.opening .hand .face {width:17.7cqw;height:24cqw;--value-size:3.3cqw}
+#table.opening .hand .no {font-size:2.65cqw}
+.face {-webkit-touch-callout:none}
 .cardImage {pointer-events:none;object-fit:cover}
 .card .cardImage {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-position:50% 35%}
 .card .no {background:white;color:var(--ink);font-size:1.45cqw;font-weight:850;padding:.35cqw;line-height:1.15;border-radius:.25cqw}
@@ -131,6 +137,23 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 aside {padding:1rem 8px 0 0;min-width:0}
 #tools {display:flex;gap:6px;justify-content:end;margin-bottom:8px}
 #tools button,#collapse {font-size:.88rem;padding:.3rem .75rem}
+#peek {
+  position:fixed;z-index:35;pointer-events:none;width:min(314px,100vw - 24px);
+  background:var(--ink);color:white;padding:14px;box-shadow:0 8px 32px #07091a66;
+  border:1px solid #626579;border-radius:14px;font-size:.93rem;line-height:1.42
+}
+#peek:not([hidden]) {display:grid;gap:8px}
+#peek .cardImage {width:100%;height:min(36dvh,290px);object-fit:contain}
+#peek .tags {font-size:1.1rem}
+#peek .cardLabels {font-size:.94rem}
+@media(max-height:700px),(max-width:760px) {
+  #peek {width:min(410px,100vw - 24px);font-size:.85rem;padding:10px}
+  #peek:not([hidden]) {gap:6px 10px}
+  #peek:has(img) {grid-template-columns:30% minmax(0,1fr)}
+  #peek .cardImage {grid-row:1 / span 4;align-self:center;height:auto}
+  #peek .hint,#peek .cardLabels {font-size:.8rem}
+  #peek .tags {font-size:.94rem}
+}
 #zoom {width:min(92vw,460px,max(240px,calc(68dvh - 58px)));padding:10px;max-height:96dvh}
 #zoom::backdrop {background:#0a0c19cf}
 #zoom .bar {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
