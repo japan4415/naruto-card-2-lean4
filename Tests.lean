@@ -38,6 +38,7 @@ import NarutoCard.Tests.CounterPaths
 import NarutoCard.Tests.RegisteredPaths
 import NarutoCard.Tests.Boundaries
 import NarutoCard.Tests.ShortDraw
+import NarutoCard.Tests.EmptyReveal
 import NarutoCard
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
