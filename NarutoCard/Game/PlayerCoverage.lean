@@ -6,21 +6,25 @@ import NarutoCard.Game.PassCoverage
 namespace NarutoCard
 variable {cfg : Config} {s : GameState}
 
+theorem Edit.recharge_known {b : Board} {e : Edit cfg b} {t : Turn}
+    (action : (e.recharge t).Covered) :
+    (cfg.card (cfg.roster t.actor).leader).any CardDef.recovery = true := by
+  cases card : cfg.card (cfg.roster t.actor).leader with
+  | none =>
+    simp [Edit.recharge, card, Plan.printed, Bind.bind, Plan.bind,
+      Plan.Covered] at action
+  | some d =>
+    cases ability : d.recovery
+    · simp [Edit.recharge, card, ability, Plan.printed, Bind.bind,
+        Plan.bind, Plan.Covered] at action
+    · simp [ability]
+
 theorem Reachable.recharge_covered_iff (reach : Reachable cfg s)
     (phase : s.control = .phase .main) :
     Covered cfg s (.play s.turn.actor .recharge) ↔
       (cfg.card (cfg.roster s.turn.actor).leader).any CardDef.recovery = true := by
   refine ⟨fun known => ?_, reach.recharge_covered phase _⟩
-  have action := known.main_action phase
-  cases card : cfg.card (cfg.roster s.turn.actor).leader with
-  | none =>
-    simp [Edit.mainAction, Edit.recharge, card, Plan.printed, Bind.bind, Plan.bind,
-      Plan.Covered] at action
-  | some d =>
-    cases ability : d.recovery
-    · simp [Edit.mainAction, Edit.recharge, card, ability, Plan.printed, Bind.bind,
-        Plan.bind, Plan.Covered] at action
-    · simp [ability]
+  exact Edit.recharge_known (known.main_action phase).left
 
 /-- Missing information can only matter for commands accepted by the
     current control point. This predicate does not evaluate a step. -/
