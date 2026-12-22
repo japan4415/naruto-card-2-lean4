@@ -164,7 +164,7 @@ function hand(list,images) {
     // Keep corners aligned when a large hand wraps onto another row.
     const delta = list.length>7 ? 0 : i-(list.length-1)/2
     node.style.setProperty("--tilt",Math.max(-8,Math.min(8,delta*3))+"deg")
-    node.style.setProperty("--shift",Math.min(1,delta*delta*.15)+"cqw")
+    node.style.setProperty("--shift",Math.min(1,delta*delta*.15))
     row.append(node)
   })
   return row

@@ -126,6 +126,28 @@ const end=async f=>{
   await until(()=>turn(f),"次のメイン")
 }
 
+function checkDesktop(f) {
+  const box=s=>q(f,s).getBoundingClientRect()
+  const original=f.style.cssText
+  try {
+    f.style.cssText="position:fixed;top:0;left:0;max-width:none;visibility:hidden"
+    for(const [width,height] of [[1280,720],[1920,1080],[3440,1440]]) {
+      f.style.width=width+"px"
+      f.style.height=height+"px"
+      const mat=box("#mat"), side=box("aside"), header=box("header"), buttons=box("#panel .buttons")
+      const viewport=f.contentDocument.documentElement
+      check(mat.left<=18 && viewport.clientWidth-side.right<=18 && mat.right<side.left &&
+        mat.left===header.left && side.right===header.right && viewport.scrollWidth<=viewport.clientWidth,
+        width+"pxでヘッダーと対戦卓が横幅に収まる")
+      check(mat.bottom<=height && buttons.bottom<=height && q(f,".hand").scrollWidth<=q(f,".hand").clientWidth,
+        width+"pxで盤面・手札と決定ボタンが見える")
+      if(q(f,".detail")) check(box(".detail").bottom<=buttons.top,width+"pxで選択中の詳細とボタンが重ならない")
+    }
+  } finally {
+    f.style.cssText=original
+  }
+}
+
 async function opening(f,seat) {
   await until(()=>q(f,"#status").textContent.includes(seat+"の席") &&
     ready(f,"このまま") && ready(f,"全部引き直す"),seat+"の初手確認")
@@ -137,6 +159,7 @@ async function opening(f,seat) {
 async function solo() {
   const f=await open()
   await opening(f,"紅")
+  checkDesktop(f)
   const openingWidth=card(f,"H0").offsetWidth
   check(q(f,".hand").scrollWidth<=q(f,".hand").clientWidth,"初手5枚が収まる")
   check(!q(f,".available,#aim[d]"),"初手の確認中は行動候補を出さない")
@@ -199,6 +222,8 @@ async function solo() {
   check(ready(f,"発動する") && q(f,'.energy.picked')?.dataset.pay==="0" &&
     q(f,"#curve[d]") && !q(f,"#aim[d]"),"仮選択中は攻撃線を保って未払い")
   await checkPeek(f)
+  // Inspect the mobile preview before changing the viewport, which dismisses it.
+  checkDesktop(f)
   click(f,'#table [data-pay="0"]')
   check(!ready(f,"発動する") && !q(f,".energy.picked"),"チャクラの自動選択を変更できる")
   for(const node of [card(f,"H0"),card(f,"xF0"),card(f,"L"),q(f,".summon.rest")]) checkZoom(f,node)
