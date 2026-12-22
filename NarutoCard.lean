@@ -52,3 +52,4 @@ import NarutoCard.Game.CompleteAction
 import NarutoCard.Game.Routing
 import NarutoCard.Game.FixedPhases
 import NarutoCard.Game.DrawCoverage
+import NarutoCard.Game.MainCoverage
