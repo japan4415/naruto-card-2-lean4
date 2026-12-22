@@ -44,3 +44,4 @@ import NarutoCard.Rules.Declaration
 import NarutoCard.Rules.CombatProof
 import NarutoCard.Game.CombatStep
 import NarutoCard.Game.Coverage
+import NarutoCard.Game.ActionProof

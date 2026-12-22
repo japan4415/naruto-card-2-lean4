@@ -1,4 +1,4 @@
-import NarutoCard.Game.Step
+import NarutoCard.Game.ActionProof
 import NarutoCard.Rules.CombatProof
 
 namespace NarutoCard
@@ -6,19 +6,13 @@ variable {cfg : Config} {s t : GameState} {a : Attack}
 
 theorem Step.combat_result (st : Step cfg s .auto t) (phase : s.control = .combat a) :
     ∃ f, ((Edit.begin cfg s.board).resolve a).eval = .ok f ∧ t.board = f.board := by
-  cases st with
-  | rule u ok =>
-    have action := Plan.eval_ok.mpr ok
-    simp only [rules, GameState.actions, phase, Edit.automatic, Bind.bind, Plan.eval_bind,
-      Pure.pure, Plan.eval] at action
-    split at action <;> try contradiction
-    next f success =>
-      split at action <;> try contradiction
-      split at action <;> try contradiction
-      cases action
-      split at success <;> try contradiction
-      cases success
-      exact ⟨_, by assumption, rfl⟩
+  obtain ⟨e, c, result, board, _⟩ := st.action_result
+  simp only [GameState.actions, phase, Edit.automatic, Bind.bind, Plan.eval_bind, Pure.pure,
+    Plan.eval] at result
+  split at result <;> try contradiction
+  next f success =>
+    cases result
+    exact ⟨_, success, board⟩
 
 theorem Step.combat_no_counter (st : Step cfg s .auto t) (wf : WellFormed cfg s)
     (phase : s.control = .combat a) : t.board s.turn.actor = s.board s.turn.actor := by
