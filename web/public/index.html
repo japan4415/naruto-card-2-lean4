@@ -87,20 +87,44 @@
     <button id="logout">ログアウト</button>
   </details>
   <div id="online" hidden>
-  <p>知人と遊ぶための検証版です。ホストの端末には両者の手札と山札順があり、ホストがページを閉じると対戦は終了します。接続情報は相手と共有されます。</p>
-  <p>体験会の検証用デッキを使い、防御側から応答します。未確定の裁定では処理を保留します。</p>
-  <div id="hostOptions">
-    <label>開始局面<select id="mode"><option value="deal">初手から</option><option value="scene">カットインの練習</option></select></label>
-    <label>自分の席<select id="hostSeat"><option value="0">紅</option><option value="1">青</option></select></label>
-    <label>先攻（初手から）<select id="starter"><option value="0">紅</option><option value="1">青</option></select></label>
-    <button id="create" class="primary">部屋を作る</button>
-  </div>
-  <div id="roomLink" hidden>
-    <label>招待リンク<input id="invite" readonly></label>
-    <p>対戦相手1人に共有してください。最初に参加した端末だけが使えます。</p>
-    <button id="copy" class="primary">リンクをコピー</button>
-  </div>
-  <button id="join" class="primary" hidden>対戦に参加する</button>
+    <div id="finder" hidden>
+      <section id="browse" aria-labelledby="browseTitle">
+        <div class="listHeading">
+          <h3 id="browseTitle">募集中のロビー <span id="count"></span></h3>
+          <button id="refresh">更新</button>
+        </div>
+        <div id="rooms"></div>
+        <p id="listStatus" role="status"></p>
+      </section>
+      <section id="hostOptions" aria-labelledby="hostTitle">
+        <h3 id="hostTitle">ロビーを作る</h3>
+        <label>公開範囲<select id="visibility"><option value="public">一覧に公開</option><option value="private">招待のみ</option></select></label>
+        <label>開始局面<select id="mode"><option value="deal">初手から</option><option value="scene">カットインの練習</option></select></label>
+        <label>自分の席<select id="hostSeat"><option value="0">紅</option><option value="1">青</option></select></label>
+        <label>先攻<select id="starter"><option value="0">紅</option><option value="1">青</option></select></label>
+        <p id="scope"></p>
+        <button id="create" class="primary">ロビーを作って待つ</button>
+      </section>
+    </div>
+    <section id="roomLink" hidden>
+      <div class="waitingSeats">
+        <h3 id="waitTitle" role="status">対戦相手を待っています</h3>
+        <p id="waitDescription"></p>
+        <div class="versus">
+          <div><strong id="hostName"></strong><span id="hostInfo"></span></div>
+          <em>VS</em>
+          <div><strong id="vacancy">空席</strong><span id="guestInfo"></span></div>
+        </div>
+      </div>
+      <div id="inviteTools">
+        <label for="invite">招待リンク</label>
+        <div class="copyLine"><input id="invite" readonly><button id="copy">コピー</button></div>
+      </div>
+      <button id="withdraw">募集を取り消す</button>
+    </section>
+    <p id="matchInfo">ホストは両者の手札と山札を確認できます。接続情報は相手と共有されます。信頼できる相手と遊んでください。</p>
+    <button id="join" class="primary" hidden>対戦に参加する</button>
+    <button id="exitRoom" hidden>対戦を終了して一覧へ</button>
   </div>
   <p id="lobbyError" role="status"></p>
   <button id="back">戻る</button>

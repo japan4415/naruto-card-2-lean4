@@ -41,7 +41,7 @@ function display(user) {
   notice.textContent=test ? "この端末内での通信検査用です。" : ""
 }
 
-export function accounts(onLogout) {
+export function accounts(onLogout,onAccount) {
   const channel=globalThis.BroadcastChannel && new BroadcastChannel("table-account")
   let pending
   function cancel() {
@@ -52,6 +52,7 @@ export function accounts(onLogout) {
     cancel()
     display(null)
     onLogout()
+    onAccount()
   }
   if(channel) channel.onmessage=loggedOut
   lobby.addEventListener("close",cancel)
@@ -78,6 +79,7 @@ export function accounts(onLogout) {
       const user=await api("session",{},signal)
       if(signal.aborted) return
       display(user)
+      onAccount()
       if(action==="register") {
         $("#signup").open=false
         $("#register").reset()
@@ -87,7 +89,7 @@ export function accounts(onLogout) {
     } catch(error) {
       if(signal.aborted) return
       notice.textContent=""
-      if(error.status===401 || action==="session") display(null)
+      if(error.status===401 || action==="session") {display(null);onAccount()}
       $("#lobbyError").textContent=error.name==="NotAllowedError" ? "本人確認がキャンセルされたか、パスキーを利用できません。" :
         error.name==="InvalidStateError" ? "登録済みのパスキーです。別の保存先をお選びください。" :
         error.name==="Error" ? error.message : "認証を完了できませんでした。接続とブラウザの設定をご確認ください。"

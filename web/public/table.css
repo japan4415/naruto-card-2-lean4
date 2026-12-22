@@ -215,7 +215,64 @@ dialog {width:min(410px,92vw);padding:24px;border:1px solid #707387;border-radiu
 #lobby :is(button,input) {width:100%}
 #lobby label {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #lobby :is(input,select) {min-height:44px;font:inherit;padding:6px;border:1px solid #777d94;border-radius:6px;background:#282c40}
-#roomLink label {display:block}
+#lobby:has(#online:not([hidden]) #finder:not([hidden])) {width:min(932px,96vw)}
+#lobby:has(#online:not([hidden]) #roomLink:not([hidden])) {width:min(562px,94vw)}
+#lobby:has(#online:not([hidden])) #lobbyTitle {
+  display:inline-block;font-style:italic;background:var(--orange);color:var(--ink);
+  clip-path:polygon(0 0,100% 0,calc(100% - 17px) 100%,0 100%);padding:0 32px 2px 12px
+}
+#finder:not([hidden]) {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr);gap:24px}
+#finder,#roomLink {margin-top:18px}
+#online h3 {margin:0;font-size:1.12rem;font-weight:850;line-height:1.45}
+#browse,.waitingSeats {
+  color:var(--ink);padding:16px 18px;border-radius:11px;
+  background:repeating-linear-gradient(145deg,transparent 0 48px,#917d6909 48px 62px),var(--paper)
+}
+#browse {display:flex;flex-direction:column;min-width:0}
+.listHeading,.copyLine {display:flex;align-items:center;gap:10px;justify-content:space-between}
+#count {color:#626576;font-size:.87rem;white-space:nowrap}
+#browse button,#roomLink .copyLine button {width:auto;margin-top:0;flex:none}
+#browse button {border-color:#8a8993;padding:.45rem .9rem;font-size:.92rem}
+#browse button:hover {background-color:#ccc7b955}
+#refresh:before {content:"↻";font-size:1.12rem;margin-right:.32rem}
+#rooms {max-height:min(38dvh,356px);overflow:auto;margin-top:12px;flex:1;border-block:1px solid #d4d0c7}
+#rooms:has(.noRooms) {display:grid;align-items:center}
+.noRooms {display:grid;gap:6px;padding:22px 0;text-align:center;color:#565769;font-size:.9rem}
+.noRooms strong {font-size:1rem;color:var(--ink)}
+.openRoom {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;padding:15px 4px}
+.openRoom+.openRoom {border-top:1px solid #d4d0c7}
+.openRoom strong {border-left:5px solid var(--color);padding-left:8px;overflow-wrap:anywhere}
+.openRoom span {font-size:.86rem;font-weight:650;color:#4c5063}
+#browse .openRoom button {grid-area:1/2/3/3;background:var(--ink);color:white;border-color:var(--ink)}
+#browse .openRoom button:hover {background:#383e5d}
+#browse button:focus-visible {outline-color:#4930c8;outline-offset:1px}
+#browse #listStatus {color:#585a68;font-size:.82rem}
+#hostOptions {padding:8px 0;min-width:0}
+#hostOptions select {width:62%;min-width:0}
+#hostOptions #scope,#matchInfo {font-size:.85rem}
+#hostOptions #create {font-size:1.05rem;min-height:50px}
+.waitingSeats {text-align:center}
+#roomLink .waitingSeats p {margin-top:4px;color:#55586a}
+.versus {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.versus div {display:grid;gap:6px;padding:14px 4px;overflow-wrap:anywhere;background:white;border:1px solid #d5d0c5;border-radius:8px}
+.versus div:last-child {background:transparent;border:1px dashed #888b99}
+.versus em {font-size:1.1rem;font-weight:950}
+.versus span {font-size:.85rem;font-weight:700;color:#565769}
+#roomLink label {display:block;margin-bottom:6px}
+#roomLink input {min-width:0;font-size:.86rem}
+#roomLink #withdraw {border-color:#ffb55c;color:#ffbf72}
+@media (max-width:740px) {
+  #lobby {padding:18px}
+  #finder:not([hidden]) {grid-template-columns:minmax(0,1fr);gap:14px}
+  #browse,.waitingSeats {padding:12px}
+  #online h3 {font-size:1.02rem}
+  #rooms {min-height:80px;max-height:235px;flex:auto}
+  .noRooms {padding:16px 0}
+  #browse button {padding:.45rem .62rem}
+  #hostOptions label {margin-top:8px}
+  #finder {margin-top:12px}
+  .versus {gap:6px}
+}
 #lobbyError {color:#ffb85b}
 #lobby :is(#signedIn,#signup) {margin-top:14px;padding:4px 0;border-block:1px solid #ffffff30}
 #lobby summary {min-height:44px;align-content:center;font-weight:700;overflow-wrap:anywhere}

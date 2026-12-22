@@ -36,7 +36,7 @@ npx cf deploy --prebuilt --dry-run
 
 - `npm run build` が[配布物の生成](assets.mjs)を実行する。対戦UI、現在のマニフェストが指定するLeanのランタイムとプログラム、ライセンスを `public/` に集める。旧版、検査用の記録とページは含めない。
 - D1の初回構築や変更時は `cloudflare.config.ts` のDBのIDを指定して `npx cf d1 migrations apply <DBのID>` をデプロイ前に実行する。別の環境ではDBとドメインを分ける。
-- ローカルWorkerは `npx cf d1 migrations apply <DBのID> --local` の後に `npm run dev` で起動する。[開発用の対戦卓](http://localhost:8788/)は本番とは別の認証先になる。別のターミナルで `npm run test:passkey` と `npm run test:online` を実行すると、インストール済みのChromeと仮想認証器で登録、再利用拒否、予備キー、招待、復帰、対戦、ログアウトを検査する。TURN設定がない場合はSTUNで直接接続を試す。Node版の接続検査は[ブラウザ版の検証手順](../README.md)を参照。
+- ローカルWorkerは `npx cf d1 migrations apply <DBのID> --local` の後に `npm run dev` で起動する。[開発用の対戦卓](http://localhost:8788/)は本番とは別の認証先になる。別のターミナルで `npm run test:passkey` と `npm run test:online` を実行すると、インストール済みのChromeと仮想認証器で登録、再利用拒否、予備キー、招待、復帰、対戦、ログアウトを検査する。`npm run test:online -- --lifecycle` は切断後の再募集と一覧・招待の同時参加を検査する。さらに `--idle` を付けると、待機画面を閉じたまま100秒後にも募集が残ることを確認する。短時間に繰り返すとローカルでも回数制限がかかる。TURN設定がない場合はSTUNで直接接続を試す。Node版の接続検査は[ブラウザ版の検証手順](../README.md)を参照。
 - 更新時は `npx cf auth whoami` で公開先のアカウントを確認し、ビルド済みのファイルを `npm run deploy` で反映する。デプロイ後に表示されたURLとバージョンを確認する。ルームの状態を持つため、通信形式を変更するときは既存の対戦への影響も確認する。
 
 ## WebRTCとTURN
