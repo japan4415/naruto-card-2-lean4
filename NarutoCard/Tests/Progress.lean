@@ -56,6 +56,30 @@ private def departed := { attack with target := ⟨id2 8, 0⟩ }
   | .unresolved "combatant departed" => true
   | _ => false
 
+private def pending : Activation := ⟨0, reply, [], [.deploy, .stop], false⟩
+
+private def checkRecord (a : Activation) :=
+  let cfg := install demo (id2 7) "N-008" Cards.n008
+  (Control.window { window with pending := [a] }).valid cfg third board
+
+#guard checkRecord pending
+#guard !checkRecord { pending with ops := [.heal 10] }
+#guard !checkRecord { pending with reply := { reply with cost := [id1 2] } }
+#guard !checkRecord { pending with reply := { reply with cost := [] } }
+#guard !checkRecord { pending with
+    reply := { reply with targets := [id1 7] },
+    refs := [⟨id1 7, 1⟩] }
+#guard !checkRecord { pending with refs := [⟨id1 7, 1⟩] }
+
+private def pairValid (card cost : CardId) :=
+  let cfg := install (install demo (id2 7) "N-008" Cards.n008) (id2 8) "N-008" Cards.n008
+  let second := { pending with serial := 1, reply := { reply with card, cost := [cost] } }
+  (Control.window { window with pending := [second, pending] }).valid cfg third board
+
+#guard pairValid (id2 8) (id2 3)
+#guard !pairValid (id2 7) (id2 3)
+#guard !pairValid (id2 8) (id2 2)
+
 private def response : Window :=
   { window with passed := true, pending :=
       [⟨1, { reply with card := id1 8 }, [], [], false⟩, ⟨0, reply, [], [], false⟩] }
