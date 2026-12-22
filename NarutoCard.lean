@@ -101,3 +101,4 @@ import NarutoCard.Game.InputCoverage
 import NarutoCard.Game.StrategyCriteria
 import NarutoCard.Game.AnyStep
 import NarutoCard.Game.RecordCriteria
+import NarutoCard.Game.RecordFailure
