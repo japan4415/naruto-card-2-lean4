@@ -183,6 +183,10 @@ export function draw(v,state) {
   Array.from(table.querySelectorAll(".field")).forEach((row,i)=>{row.scrollLeft=offsets[i] || 0})
   for (const b of table.querySelectorAll("button")) {
     const {key,pay} = b.dataset
+    if (state.hints.has(key)) {
+      b.classList.add("available")
+      b.setAttribute("aria-label",b.getAttribute("aria-label")+"　"+state.hints.get(key)+"の候補")
+    }
     if (key && (state.source===key || state.targets.includes(key)) || pay!=null && state.cost.includes(+pay)) {
       b.classList.add("picked")
       b.append(symbol("check","✓"))
@@ -197,16 +201,25 @@ export function draw(v,state) {
   }
   if (state.canSummon) $(".field[data-zone]").classList.add("drop")
   const line = $("#curve")
-  const ends = v.attack?.map(key=>Array.from(table.querySelectorAll("[data-key]")).find(n=>n.dataset.key===key))
+  const byKey=new Map(Array.from(table.querySelectorAll("[data-key]"),b=>[b.dataset.key,b]))
+  const ends = v.attack?.map(key=>byKey.get(key))
+  const preview=$("#aim")
+  const source=byKey.get(state.source)
+  const selected=state.targets.map(key=>byKey.get(key)).filter(Boolean)
+  const path = (from,to,box) => {
+    const src=from.getBoundingClientRect(), dst=to.getBoundingClientRect()
+    const x1=src.left+src.width/2-box.left, x2=dst.left+dst.width/2-box.left
+    const y1=(src.top<dst.top?src.bottom+3:src.top-3)-box.top
+    const y2=(src.top<dst.top?dst.top-7:dst.bottom+7)-box.top
+    const mid=(y1+y2)/2
+    return `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`
+  }
   const arrow = () => {
-    if (!ends?.[0] || !ends[1]) return line.removeAttribute("d")
-    const [src,dst] = ends.map(n=>n.getBoundingClientRect())
     const box = $("#line").getBoundingClientRect()
-    const x = src.left+src.width/2-box.left, a = dst.left+dst.width/2-box.left
-    const y = (src.top < dst.top ? src.bottom+3 : src.top-3)-box.top
-    const b = (src.top < dst.top ? dst.top-7 : dst.bottom+7)-box.top
-    const mid = (y+b)/2
-    line.setAttribute("d",`M${x} ${y} C${x} ${mid} ${a} ${mid} ${a} ${b}`)
+    if(ends?.[0] && ends[1]) line.setAttribute("d",path(ends[0],ends[1],box))
+    else line.removeAttribute("d")
+    if(source && selected.length) preview.setAttribute("d",selected.map(b=>path(source,b,box)).join(" "))
+    else preview.removeAttribute("d")
   }
   for (const n of ends||[]) {
     if (n?.closest(".field")) {
@@ -315,5 +328,6 @@ export function panel(v,state,buttons) {
     b.disabled = !!disabled || !ready
     group.append(b)
   }
+  $("#panel").classList.toggle("choosing",!!state.kind)
   $("#panel").replaceChildren(...children,group)
 }
