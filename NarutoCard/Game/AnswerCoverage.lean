@@ -1,5 +1,5 @@
 import NarutoCard.Game.InspectCoverage
-import NarutoCard.Game.AnswerOpponent
+import NarutoCard.Game.ChoiceOpponent
 import NarutoCard.Game.DeclarationCoverage
 
 namespace NarutoCard
@@ -16,10 +16,9 @@ private theorem choice_actions (cfg : Config) (phase : s.control = .choose p r) 
           (fun f => .give (f, r.resume))) := by
   cases r <;> simp only [GameState.actions, phase] <;> rfl
 
-/-- For a choice that finishes an effect, the opponent's survival
-    suffices to reduce the entire step to the local decision. -/
+/-- Reachability supplies the surviving opponent even during a pending effect. -/
 theorem Reachable.answer_covered_iff (reach : Reachable cfg s) (phase : s.control = .choose p r)
-    (other : defeated .demo s.board p.other = false) (a : Answer) :
+    (a : Answer) :
     Covered cfg s (.play p (.answer a)) ↔
       ((Edit.begin cfg s.board).answer s.turn p r a).Covered := by
   constructor
@@ -33,7 +32,7 @@ theorem Reachable.answer_covered_iff (reach : Reachable cfg s) (phase : s.contro
     rcases Plan.decides known with ⟨f, ok⟩ | ⟨_, bad⟩
     · have action : (s.actions cfg (.play p (.answer a))).eval = .ok (f, r.resume) := by
         simp [result, ok]
-      have alive := (Edit.answer_other ok).trans other
+      have alive := (Edit.answer_other ok).trans (reach.choice_other phase)
       apply covered_with_survivor reach.demo action alive
       rw [show s.afterTurn = s.turn by simp [GameState.afterTurn, phase]]
       cases r <;> try rfl
