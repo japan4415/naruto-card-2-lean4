@@ -2,7 +2,7 @@
 
 NARUTOカードゲームのルールをLean 4の命題と計算で検証する。対象は2026年12月の体験会と公開カード。**段階1〜8の証明は、ここに記述した規則とカード定義が対象**。製品版の全カードと全裁定の網羅性は未確認。
 
-[ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [設計と実装の照合結果](docs/design-review.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [カードごとの検証範囲](docs/coverage.md) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean)
+[ルール調査と出典](docs/rules-research.md) · [設計と証明目標](docs/design.md) · [設計と実装の照合結果](docs/design-review.md) · [登録カード](NarutoCard/Cards/Registry.lean) · [カードごとの検証範囲](docs/coverage.md) · [対戦記録の検査例](NarutoCard/Tests/Integrated.lean) · [ブラウザ対戦の設計と画面案](docs/playmat-ui-design.md)
 
 ## 検証する
 
@@ -68,6 +68,6 @@ LEAN
 - 現在は体験会版21番号、スタートデッキのリーダー3番号、登場カードSP-001を登録。[対戦記録の定理](NarutoCard/Tests/RegisteredPaths.lean) `Fixture.Paths.registered_coverage` は各番号について、初期配置から使用と解決まで進む手順の存在と、その記録中の全入力に対する `Covered` を示す。掲載元が画像補完を明記したN-011は保留。印刷値や能力の一部だけを扱うカードもある。
 - [体験会の統合例](NarutoCard/Tests/Integrated.lean)は同番号4枚以内で30枚ずつを仮に配分し、チャクラの番号はテスト用に用意した。キャラクターと手札の上限はモデルに設定していない。公開されていない製品版の準備手順には体験会の値を流用しない。
 - [Rulings](NarutoCard/Model/Catalog.lean) で初回の疾走、倍化と加算、最初の応答者、複数発動の解決順、無効化時の支払いなどを個別に仮定できる。指定が必要になった時点で未指定なら処理を保留する。対戦記録には設定と入力列を一緒に保持する。
-- 対象は対戦記録の整合性。伏せたカードを他のプレイヤーに見せないための通信や表示の制御は含まない。
+- 現在の実装は対戦記録の整合性を検証する。[対戦UIの設計](docs/playmat-ui-design.md)には、体験会のプレイシートの調査、伏せ札の扱い、WASMとWebRTCの接続案をまとめた。ブラウザでの対戦機能は未実装。
 
 新しいカードを加えるときは、調査記録に出典と版を追記し、共通操作と証明を追加してからカードを登録する。代表局面、対象やコストが不適切な例、解決後の状態を検査し、追加モジュールを `NarutoCard.lean` または `Tests.lean` のインポートに含める。公式一覧公開後は番号の差分に加え、全能力と到達可能な入力の対応範囲を再検証する。

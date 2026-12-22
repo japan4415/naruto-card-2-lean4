@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 960" width="1360" height="960"
+     role="img" aria-labelledby="title desc" lang="ja">
+  <title id="title">対戦卓の設計例　3ターン目、後攻がカットインを選んでいるところ</title>
+  <desc id="desc">上側の先攻がN-007で下側のリーダーを攻撃。後攻のライフは17。
+    後攻の視点で、左端の伏せ札N-018と、その下のチャクラ1枚を仮選択中。まだ未払い。
+    右の詳細は本人だけが見る。両者のキャラクターエリアは中央で向かい合う。</desc>
+  <defs>
+    <style>
+      text { font: 500 16px system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif;
+        fill: #edf5ed; text-anchor: middle; dominant-baseline: central }
+      .s { font-size: 14px }
+      .b { font-weight: 700 }
+      .lg { font-size: 23px; font-weight: 700 }
+      .xl { font-size: 32px; font-weight: 700 }
+      .soft { fill: #abc8c5 }
+      .ink { fill: #113b39 }
+      .mint { fill: #96eed2 }
+      .amber { fill: #ffd19b }
+      .start text, text.start { text-anchor: start }
+      .wire { fill: none; stroke: #4f7875; stroke-width: 1.5 }
+      .rule { stroke: #375956; stroke-width: 1 }
+    </style>
+    <linearGradient id="felt" x2="0" y2="1">
+      <stop stop-color="#1d4147"/><stop offset=".5" stop-color="#123336"/>
+      <stop offset="1" stop-color="#19483f"/>
+    </linearGradient>
+    <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 0 12 12M-6 6 0 12M6 0 12 6" fill="none" stroke="#709997" stroke-opacity=".22"/>
+    </pattern>
+    <g id="slot">
+      <rect x="-35" y="-46" width="70" height="92" rx="7" class="wire" stroke-dasharray="5 5"/>
+    </g>
+    <g id="back">
+      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#172f40" stroke="#8eafbb" stroke-width="1.5"/>
+      <rect x="-29" y="-40" width="58" height="80" rx="3" fill="url(#weave)" stroke="#466270"/>
+      <path d="M0-18 14 0 0 18-14 0Z M0-9 7 0 0 9-7 0Z" stroke="#96b6bf" fill="none" stroke-width="2"/>
+    </g>
+    <g id="deck">
+      <use href="#back" x="5" y="5"/><use href="#back" x="2.5" y="2.5"/><use href="#back"/>
+      <rect x="-28" y="-32" width="56" height="64" rx="4" fill="#172f40"/>
+      <text y="-16" class="s soft">山札</text>
+    </g>
+    <g id="energy">
+      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#f7e9c9" stroke="#fff6df"/>
+      <circle r="20" fill="none" stroke="#bb733d" stroke-width="3"/>
+      <path d="M0-15 7-4-1 0 5 7-5 15-11 3-5-1-8-7Z" fill="#bb733d"/>
+    </g>
+    <g id="spent">
+      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#493d36" stroke="#bc956d"/>
+      <rect x="-29" y="-40" width="58" height="80" rx="3" fill="url(#weave)" stroke="#8c7055"/>
+      <text class="amber b">済</text>
+    </g>
+    <g id="summon">
+      <rect x="-34" y="-45" width="68" height="90" rx="6" fill="#192932" stroke="#d3c6aa" stroke-width="2"/>
+      <rect x="-28" y="-39" width="56" height="78" rx="2" fill="none" stroke="#6f736a"/>
+      <text class="b">登場</text>
+    </g>
+    <g id="leader">
+      <rect x="-35" y="-46" width="70" height="92" rx="6" fill="#ecf2db"/>
+      <text y="-28" class="s ink b">リーダー</text>
+      <path d="M-27-12H27" stroke="#779289"/>
+    </g>
+    <g id="hand">
+      <rect x="-57" y="-75" width="114" height="150" rx="9" fill="#e7ece0" stroke="#0c2c2c" stroke-width="2"/>
+      <rect x="-49" y="-40" width="98" height="105" rx="4" fill="#bed9cc"/>
+      <path d="M-49 50-13 7 2 26 21 0 49 40V65H-49Z" fill="#91bbad"/>
+      <circle cx="-26" cy="-14" r="11" fill="#f1f3dc"/>
+    </g>
+    <g id="picked">
+      <rect x="-40" y="-50" width="80" height="100" rx="10" fill="none" stroke="#96eed2" stroke-width="3"/>
+      <circle cx="32" cy="-38" r="13" fill="#96eed2" stroke="#103934" stroke-width="2"/>
+      <path d="m26-38 4 4 8-9" fill="none" stroke="#103934" stroke-width="3"/>
+    </g>
+    <g id="sheet">
+      <rect x="36" y="437" width="876" height="327" rx="18" fill="none" stroke="#486e69"/>
+      <rect x="47" y="447" width="646" height="100" rx="10" fill="#0a2426" fill-opacity=".36" stroke="#476f68"/>
+      <path d="M47 552H902M47 657H902M574 552V756M698 447V756M815 447V756" class="rule"/>
+      <use href="#slot" x="100" y="605"/><use href="#slot" x="205" y="605"/>
+      <use href="#slot" x="310" y="605"/><use href="#slot" x="415" y="605"/>
+      <use href="#slot" x="520" y="605"/>
+      <use href="#slot" x="757" y="710"/><use href="#slot" x="862" y="605"/>
+    </g>
+  </defs>
+  <rect width="1360" height="960" fill="#0b2024"/>
+  <rect x="20" y="16" width="908" height="928" rx="24" fill="url(#felt)"/>
+  <use href="#sheet" transform="rotate(180 474 418)"/>
+  <use href="#sheet"/>
+  <!-- Upper seat, oriented towards the viewer's side. -->
+  <text x="56" y="44" class="start b">相手　先攻</text>
+  <text x="474" y="44" class="soft">手札　7 枚</text>
+  <text x="883" y="44" class="s soft" style="text-anchor:end">チャクラ　4 / 5</text>
+  <g transform="translate(86 231)"><text class="s soft">除外</text></g>
+  <g transform="translate(191 126)"><text y="-11" class="s soft" style="font-size:12px">トラッシュ</text><text y="13" class="soft">0</text></g>
+  <g transform="translate(191 231)"><use href="#deck"/><text y="12" class="lg">22</text></g>
+  <g transform="translate(312 231)"><use href="#leader"/><text y="7" class="lg ink">15</text><text y="31" class="s ink">N-001</text></g>
+  <g transform="translate(312 126)">
+    <rect x="-45" y="-34" width="90" height="68" rx="6" fill="#192932" stroke="#d3c6aa" stroke-width="2"/>
+    <text y="-10" class="b">登場</text><text y="12" class="s soft">レスト</text>
+  </g>
+  <use href="#energy" x="428" y="126"/><use href="#energy" x="533" y="126"/>
+  <use href="#energy" x="638" y="126"/><use href="#energy" x="743" y="126"/>
+  <use href="#spent" x="848" y="126"/>
+  <text x="188" y="339" class="s soft">メイン</text>
+  <text x="290" y="313" class="s soft start">キャラクター</text>
+  <g transform="translate(536 339)">
+    <rect x="-46" y="-35" width="92" height="70" rx="6" fill="#ffcf9f"/>
+    <text y="-11" class="ink b">N-007</text><text y="13" class="ink s">POW 11</text>
+  </g>
+  <text x="604" y="339" class="start amber b">レスト</text>
+  <path d="M47 418H901" stroke="#557d77" stroke-dasharray="3 8"/>
+  <text x="64" y="418" style="paint-order:stroke;stroke:#143638;stroke-width:12" class="s soft start">相手の手番　／　あなたの応答</text>
+  <!-- The chosen target stays in its slot. -->
+  <path d="M536 378C536 452 636 435 636 540" stroke="#ffc183" stroke-width="4" fill="none"/>
+  <path d="M625 530 636 548 647 530Z" fill="#ffc183"/>
+  <text x="76" y="475" class="s soft start">キャラクター</text>
+  <text x="755" y="497" class="s soft">メイン</text>
+  <g transform="translate(636 605)">
+    <rect x="-41" y="-51" width="82" height="102" rx="10" fill="none" stroke="#ffc183" stroke-width="3"/>
+    <use href="#leader"/><text y="7" class="lg ink">17</text><text y="31" class="s ink">N-012</text>
+  </g>
+  <g transform="translate(757 605)"><use href="#deck"/><text y="12" class="lg">23</text></g>
+  <text x="862" y="605" class="s soft">除外</text>
+  <g transform="translate(757 710)"><text y="-11" class="s soft" style="font-size:12px">トラッシュ</text><text y="13" class="soft">0</text></g>
+  <use href="#summon" x="636" y="710"/>
+  <use href="#back" x="100" y="605"/><use href="#picked" x="100" y="605"/>
+  <text x="205" y="605" class="s soft">空き</text>
+  <use href="#energy" x="100" y="710"/><use href="#picked" x="100" y="710"/>
+  <use href="#energy" x="205" y="710"/><use href="#energy" x="310" y="710"/>
+  <use href="#energy" x="415" y="710"/><use href="#energy" x="520" y="710"/>
+  <text x="56" y="790" class="start b">自分　後攻</text>
+  <text x="889" y="790" class="s soft" style="text-anchor:end">チャクラ　5 / 5</text>
+  <text x="474" y="790" class="soft">手札　6 枚</text>
+  <g transform="translate(244 884) rotate(-7.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-019</text>
+  </g>
+  <g transform="translate(336 877) rotate(-4.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-017</text>
+  </g>
+  <g transform="translate(428 872) rotate(-1.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-013</text>
+  </g>
+  <g transform="translate(520 872) rotate(1.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-014</text>
+  </g>
+  <g transform="translate(612 877) rotate(4.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-015</text>
+  </g>
+  <g transform="translate(704 884) rotate(7.5) scale(.84)">
+    <use href="#hand"/><text y="-57" class="ink b">N-016</text>
+  </g>
+  <g class="start">
+    <text x="972" y="52" class="s soft">ターン 03　／　先攻のメイン</text>
+    <text x="972" y="104" class="xl">カットイン</text>
+    <text x="972" y="151" class="mint b">あなたが応答できます</text>
+    <path d="M972 186H1320M972 386H1320M972 650H1320" class="rule"/>
+    <text x="972" y="221" class="s soft">攻撃中</text>
+    <text x="972" y="265" class="lg">N-007　→　リーダー</text>
+    <text x="972" y="310" class="amber b">追加の効果がなければ</text>
+    <text x="972" y="344" class="soft">DMG 2　／　ライフ 17 → 15</text>
+    <text x="972" y="424" class="s mint">自分だけに見える伏せ札</text>
+    <text x="972" y="467" class="lg">N-018</text>
+    <text x="972" y="510">このカードが登場し、解決時に</text>
+    <text x="972" y="537">ライフを 2 増やす。</text>
+    <text x="972" y="589" class="b">チャクラ　1 / 1 枚を選択中</text>
+    <text x="972" y="620" class="s soft">発動を確定するまで支払いません。</text>
+  </g>
+  <rect x="972" y="686" width="348" height="62" rx="12" fill="#96eed2"/>
+  <text x="1146" y="717" class="ink b">発動する</text>
+  <rect x="972" y="762" width="348" height="58" rx="12" class="wire"/>
+  <text x="1146" y="791" class="b">パスする</text>
+  <text x="1146" y="858" class="soft">選択を取り消す</text>
+  <text x="1146" y="918" class="s soft">体験会の検証例　・　15 入力目の直後</text>
+</svg>
