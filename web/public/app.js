@@ -306,9 +306,9 @@ function clearInvite() {
 function showLobby() {
   const join=locationHash().get("join")
   const resume=locationHash().get("room")
-  $("#join").hidden=!(join||resume)
+  $("#join").hidden=!(join||resume) || (!local && connected)
   $("#hostOptions").hidden=!!(join||resume||(!local && !connected))
-  $("#roomLink").hidden=local || !!(join||resume) || connected
+  $("#roomLink").hidden=local || !!(join||resume) || connected || !$("#invite").value
   $("#lobbyError").textContent=""
   lobby.showModal()
 }
@@ -353,8 +353,10 @@ async function connect(host) {
     $("#roomLink").hidden=false
     $("#invite").value=location.origin+"/#join="+session.room+"."+session.invite
   } else lobby.close()
-  let pending
+  let pending, synced=false
+  const pendingKey="pending:"+session.room
   const game = host ? new Match(engine(),(seat,f)=>{
+    if(match!==game || !synced)return
     if(seat===hostSeat) receive(f)
     else if(connected) wire.write(f)
   }) : null
@@ -364,6 +366,7 @@ async function connect(host) {
     error:message=>{tell(message);$("#lobbyError").textContent=message},
     offline(){
       if(game)game.connected=false
+      synced=false
       connected=false
       status("再接続中")
       release()
@@ -373,7 +376,7 @@ async function connect(host) {
       render()
     },
     async online(){
-      connected=true
+      $("#invite").value=""
       status(host?"通信 ・ ホスト":"通信 ・ ゲスト")
       $("#connect").textContent="通信対戦"
       lobby.close()
@@ -382,28 +385,39 @@ async function connect(host) {
       initializing ??= game.open(mode,starter)
       await initializing
       await game.tail
-      if(match!==game || !connected)return
-      wire.write({type:"sync",last:game.lastId?.[guestSeat]??0,frame:game.frame(guestSeat)})
+      if(match!==game || !game.connected)return
+      const last=game.lastId?.[guestSeat]??0
+      if(!wire.write({type:"sync",last,receipt:game.receipts[guestSeat].get(last)?.result,frame:game.frame(guestSeat)}))return
+      synced=connected=true
       receive(game.frame(hostSeat))
     },
     async message(data,reply) {
       if(host) {
-        if(data?.type!=="intent" || !Number.isSafeInteger(data.requestId))return
+        if(!synced || data?.type!=="intent" || !Number.isSafeInteger(data.requestId))return
         const result=await game.submit(guestSeat,data)
         reply({type:"result",id:data.requestId,result})
       } else if(data.type==="sync") {
+        const unconfirmed=sessionStorage.getItem(pendingKey)
         lastRequest=Math.max(lastRequest,data.last)
+        synced=connected=true
         receive(data.frame)
-      } else if(data.type==="frame")receive(data)
+        if(unconfirmed) {
+          const accepted=Number(unconfirmed)===data.last && data.receipt?.ok
+          tell(accepted?"切断前の操作は反映済みです。":"切断前の操作は未反映です。盤面を確認してください。")
+          sessionStorage.removeItem(pendingKey)
+        }
+      } else if(synced && data.type==="frame")receive(data)
       else if(data.type==="result" && pending && data.id===pending.id){
+        sessionStorage.removeItem(pendingKey)
         pending.resolve(data.result)
         pending=null
       }
     }
   })
   sendRemote=request=>host ? game.submit(hostSeat,request) : new Promise(resolve=>{
+    sessionStorage.setItem(pendingKey,String(request.requestId))
     pending={id:request.requestId,resolve}
-    if(!wire.write(request)){pending=null;resolve({error:"illegal",message:"接続を確認してください。"})}
+    if(!wire.write(request)){sessionStorage.removeItem(pendingKey);pending=null;resolve({error:"illegal",message:"接続を確認してください。"})}
   })
   disconnect=()=>{
     pending?.resolve({error:"illegal",message:"接続を終了しました。"})
@@ -413,7 +427,7 @@ async function connect(host) {
 async function initiate(host){
   $("#create").disabled=$("#join").disabled=true
   $("#lobbyError").textContent=""
-  try {await connect(host)} catch(e) {$("#lobbyError").textContent=e.message}
+  try {await connect(host)} catch(e) {$("#lobbyError").textContent=e.message;tell(e.message)}
   finally {$("#create").disabled=$("#join").disabled=false}
 }
 
