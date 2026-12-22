@@ -45,8 +45,10 @@ theorem answer_other (ok : (e.answer t p r a).eval = .ok f) :
     obtain ⟨_, _, _, _, _, _, g, entered, last⟩ := ok
     have same := (enter_effect entered).2.1
     suffices f.board p.other = e.board p.other by rw [defeated, exhausted, this]; rfl
+    unfold afterSearch at last
     split at last <;> obtain ⟨_, _, result⟩ := Plan.eval_bind_ok.mp last
     all_goals
+      dsimp only at result
       split at result
       · exact (shuffle_other result).trans same
       · cases result; exact same

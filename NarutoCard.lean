@@ -66,3 +66,4 @@ import NarutoCard.Game.InspectCoverage
 import NarutoCard.Game.EntryShuffle
 import NarutoCard.Game.AnswerOpponent
 import NarutoCard.Game.AnswerCoverage
+import NarutoCard.Game.SearchCoverage

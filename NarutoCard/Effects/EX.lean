@@ -96,6 +96,15 @@ def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
 theorem bottom_perm (c : CardId) (xs : List CardId) : (xs ++ [c]).Perm (c :: xs) :=
   List.perm_append_comm
 
+def afterSearch (f : Edit cfg b) (p : Seat) (z : Zone)
+    (order : Option (List CardId)) : Plan (Edit cfg b) := do
+  let shuffle ← if z = .deck then Plan.known cfg.rulings.shuffleSearch "shuffle after search"
+                else pure false
+  match shuffle, order with
+  | true, some xs => f.shuffle p xs
+  | false, none => return f
+  | _, _ => Plan.deny "wrong shuffle input"
+
 def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
     Plan (Edit cfg b) := do
   match r, a with
@@ -127,12 +136,7 @@ def answer (e : Edit cfg b) (t : Turn) (p : Seat) (r : Request) (a : Answer) :
         pure false
       | _ => Plan.deny "not a search"
     let f ← e.enter t p z c muted
-    let shuffle ← if z = .deck then Plan.known cfg.rulings.shuffleSearch "shuffle after search"
-                  else pure false
-    match shuffle, order with
-    | true, some xs => f.shuffle p xs
-    | false, none => return f
-    | _, _ => Plan.deny "wrong shuffle input"
+    f.afterSearch p z order
   | _, _ => Plan.deny "wrong answer"
 
 end Edit
