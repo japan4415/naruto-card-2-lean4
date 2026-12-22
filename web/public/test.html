@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lean WASM 照合</title>
+<pre id="report" style="white-space:pre-wrap">起動中</pre>
+<script type="module">
+const report = document.querySelector("pre")
+const worker = new Worker("./worker.js", { type: "module" })
+try {
+  const reference = await fetch("./engine/check.json", { cache: "no-store" })
+  if (!reference.ok) throw Error("web で lake env lean --run Check.lean を実行してください")
+  const cases = await reference.json()
+  for (const [command, expected] of cases) {
+    const start = performance.now()
+    const { result, error } = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("応答なし")), 10000)
+      worker.onerror = event => reject(Error(event.message))
+      worker.onmessage = ({ data }) => { clearTimeout(timer); resolve(data) }
+      worker.postMessage(command)
+    })
+    if (error || expected !== result) throw Error(error || "不一致 " + command)
+    report.textContent += "\n" + command + "  " + (performance.now() - start).toFixed(1) + " ms"
+  }
+  report.textContent += "\nPASS  " + cases.length + " 件"
+} catch (error) {
+  report.textContent += "\nFAIL  " + error
+} finally {
+  worker.terminate()
+}
+</script>
+</html>
