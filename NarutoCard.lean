@@ -40,3 +40,4 @@ import NarutoCard.Game.Payment
 import NarutoCard.Rules.Deployment
 import NarutoCard.Rules.Recovery
 import NarutoCard.Cards.BoostProof
+import NarutoCard.Rules.Declaration
