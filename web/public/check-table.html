@@ -58,6 +58,19 @@ async function checkImages(f) {
   check(!q(f,".back img,.energy img"),"裏向きの札に画像がある")
   return faces.map(b=>b.querySelector("img"))
 }
+const context=(f,node)=>!node.dispatchEvent(new f.contentWindow.MouseEvent("contextmenu",
+  {button:2,cancelable:true,bubbles:true}))
+function checkZoom(f,node) {
+  const img=node.querySelector("img"), before=img.getBoundingClientRect()
+  const zoom=q(f,"#zoom")
+  check(context(f,node) && zoom.open && zoom.querySelector("img")===img,"右クリックで同じ画像を拡大")
+  const box=img.getBoundingClientRect()
+  check(box.width>before.width && box.height>before.height && zoom.scrollHeight<=zoom.clientHeight &&
+    f.contentWindow.getComputedStyle(img).objectFit==="contain","画像全体の拡大")
+  check(zoom.querySelector("button").offsetHeight>=44,"拡大画像を閉じるボタンの高さ")
+  zoom.querySelector("button").click()
+  check(!zoom.open && !zoom.querySelector("img") && node.querySelector("img")===img,"画像の復帰")
+}
 const turn=f=>ready(f,"ターンを終える")
 const end=async f=>{
   click(f,"ターンを終える")
@@ -94,6 +107,10 @@ async function solo() {
   }
   sample.remove()
   click(f,"伏せ札を確認")
+  for(const node of [card(f,"H0"),card(f,"xF0"),card(f,"L"),q(f,".summon.rest")]) checkZoom(f,node)
+  check(ready(f,"パスする") && card(f,"S0").classList.contains("picked"),"拡大後の選択の維持")
+  for(const node of [card(f,"S0"),q(f,".deck"),q(f,".energy")])
+    check(!context(f,node) && !q(f,"#zoom").open,"裏向きの札やチャクラの拡大を防ぐ")
   check(original.every(img=>img.isConnected),"選択時に画像を読み直した")
   check(!card(f,"S0").querySelector("img"),"伏せ札の確認時に画像が見える")
   click(f,"選択を取り消す")
@@ -128,6 +145,10 @@ async function solo() {
   check(q(f,"#positions img") && !large.some(b=>b.textContent.includes("セット") && b.querySelector("img")),
     "拡大したカードと置き場の区別")
   check(large.length && large.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44),"操作領域")
+  const pick=large.find(b=>b.querySelector("img")?.src===handImage.src)
+  await until(()=>!pick.querySelector("img").hidden,"一覧の画像")
+  checkZoom(f,pick)
+  check(q(f,"#wide").open && !submitted.length,"拡大で手を送信せず一覧に戻る")
   click(f,"枠2にセット")
   await until(()=>turn(f) && card(f,"S1"),"拡大表示でセット")
   const tap=JSON.stringify(submitted)
@@ -184,6 +205,7 @@ async function solo() {
   const failed=[...f.contentDocument.querySelectorAll("#table img")].filter(img=>img.src===url)
   for(const img of failed) img.src="data:,"
   await until(()=>failed.every(img=>!img.isConnected),"画像エラーからの復帰")
+  check(!context(f,hand) && !q(f,"#zoom").open,"画像エラー時は拡大しない")
   hand.click()
   check(!card(f,"H0").querySelector("img"),"画像エラー直後の再取得")
   check(card(f,"H0").innerText.includes(number),"画像エラー時のカード番号")
@@ -218,10 +240,12 @@ async function pair() {
   const initial=await route()
   await Promise.all([checkImages(h),checkImages(g)])
   check(!card(h,"xS0") && !card(g,"S0").querySelector("img"),"発動前の伏せ札")
+  check(context(h,card(h,"H0")) && q(h,"#zoom").open,"ホストの画像確認")
   click(g,"伏せ札を確認")
   click(g,'#table [data-pay="2"]')
   click(g,"発動する")
   await until(()=>ready(h,"パスする"),"ホストに発動を反映")
+  check(!q(h,"#zoom").open && !q(h,"#zoom img"),"相手の操作で古い画像を閉じる")
   const reloaded=new Promise(resolve=>g.onload=resolve)
   g.contentWindow.location.reload()
   await reloaded

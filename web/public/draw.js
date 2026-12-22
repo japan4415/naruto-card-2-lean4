@@ -48,6 +48,7 @@ function illustrate(parent,number,images) {
     }
     img.src = url
   }
+  img.dataset.number = number
   parent.prepend(img)
 }
 

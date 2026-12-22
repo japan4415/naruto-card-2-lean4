@@ -161,6 +161,7 @@ function render() {
   }
   if (c) add("選択を取り消す",cancel,"quiet")
   const state = {...ui,selected:c,canSet,canSummon,options,heading,description,hint,ready,payment:payment(c),hand}
+  closeZoom()
   if ($("#wide").open) $("#wide").close()
   $("#positions").replaceChildren()
   $("#expand").disabled=!ready
@@ -218,6 +219,7 @@ function reset() {
   drawTimer=undefined
   clearMotion()
   release()
+  closeZoom()
   $("#wide").close()
   $("#positions").replaceChildren()
   disconnect?.()
@@ -321,6 +323,40 @@ function activate(target) {
     if (zone.startsWith("slot") && c.support) send("set",{slot:Number(zone.slice(4))})
   }
 }
+// Move the already visible image into the top layer. The placeholder keeps
+// the picker at the same scroll position, even with two copies of one card.
+const zoom=$("#zoom")
+let imageSlot
+function closeZoom() {
+  if (!zoom.open) return
+  imageSlot.replaceWith(zoom.querySelector("img"))
+  imageSlot=null
+  $("#zoomTitle").textContent=""
+  zoom.close()
+}
+function inspectCard(e) {
+  const card=e.target.closest(".card:not(.back,.ghost),.wideRow button")
+  const image=card?.querySelector("img.cardImage:not([hidden])")
+  if (!image?.naturalWidth || !frame || zoom.open || drag?.ghost) return
+  e.preventDefault()
+  release()
+  imageSlot=document.createElement("span")
+  imageSlot.className="cardImage"
+  image.replaceWith(imageSlot)
+  $("#zoomTitle").textContent="カード画像　"+image.dataset.number
+  zoom.append(image)
+  zoom.showModal()
+}
+for (const region of [table,$("#positions")]) {
+  region.oncontextmenu=inspectCard
+  region.addEventListener("keydown",e=>{
+    if (e.shiftKey && e.key==="F10") inspectCard(e)
+  })
+}
+zoom.oncancel=e=>{e.preventDefault();closeZoom()}
+zoom.onclick=closeZoom
+zoom.oncontextmenu=e=>{e.preventDefault();closeZoom()}
+
 $("#expand").onclick=()=>{ if (frame && connected && !sending) enlarge(activate) }
 $("#collapse").onclick=()=>$("#wide").close()
 table.onclick=e=>{if(!ignoreClick)activate(e.target)}

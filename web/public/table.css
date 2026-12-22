@@ -129,11 +129,17 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 aside {padding:1rem 8px 0 0;min-width:0}
 #tools {display:flex;gap:6px;justify-content:end;margin-bottom:8px}
 #tools button,#collapse {font-size:.88rem;padding:.3rem .75rem}
+#zoom {width:min(92vw,460px,max(240px,calc(68dvh - 58px)));padding:10px;max-height:96dvh}
+#zoom::backdrop {background:#0a0c19cf}
+#zoom .bar {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
+#zoom h2 {padding-left:4px;font-size:1rem;line-height:1.25}
+#zoom button {flex:none}
+#zoom .cardImage {display:block;width:100%;max-height:calc(96dvh - 80px);object-fit:contain;border-radius:6px;cursor:zoom-out;pointer-events:auto}
 #wide {width:min(590px,96vw);padding:0 16px 16px;max-height:86svh}
 #wide .bar {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--ink);padding:12px 0;z-index:1}
 #wide h3 {font-size:.91rem;margin:14px 0 6px;color:var(--muted)}
 .wideRow {display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
-.wideRow button:has(img) {display:flex;align-items:center;gap:.65rem}
+.wideRow button:has(.cardImage) {display:flex;align-items:center;gap:.65rem}
 .wideRow .cardImage {width:clamp(58px,18vw,84px);outline:1px solid #ffffff45;aspect-ratio:49/66;object-fit:contain;flex:none;border-radius:4px}
 .wideRow button {font-size:.95rem;text-align:left;min-height:48px;padding:.6rem .65rem}
 .wideRow :is(.red,.blue) {border-inline-start:6px solid var(--color)}
