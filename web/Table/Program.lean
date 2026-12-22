@@ -1,6 +1,7 @@
 module
 meta import Vir.Attributes
 public import Table.Scene
+public import Table.Actions
 
 public section
 open NarutoCard
@@ -14,7 +15,8 @@ def failure (kind msg : String) : String :=
   (Json.mkObj [("error", .str kind), ("message", .str msg)]).compress
 
 def commit (t : TableState) (events : List Event := []) : IO String := do
-  let result := Json.mkObj [("views", .arr #[view t .first events, view t .second events])]
+  let frame := fun p => (view t p events).setObjVal! "choice" (choice t.game p)
+  let result := Json.mkObj [("views", .arr #[frame .first, frame .second])]
   current.set (some t)
   return result.compress
 
@@ -37,6 +39,13 @@ def submit (cmd : String) : IO String := do
     let some t ← current.get | return failure "illegal" "closed"
     result (stepWithEvents Practice.cfg t.game .auto) fun (g, events) =>
       commit (advance t g none) events
-  | _ => return failure "illegal" "command"
+  | _ =>
+    let .ok json := Json.parse cmd | return failure "illegal" "command"
+    if let some setup := opening json then
+      return ← result (init Practice.cfg setup) fun g => commit { game := g }
+    let some t ← current.get | return failure "illegal" "closed"
+    let some (input, pos) := play t json | return failure "illegal" "input"
+    result (stepWithEvents Practice.cfg t.game input) fun (g, events) =>
+      commit (advance t g pos) events
 
 end Table
