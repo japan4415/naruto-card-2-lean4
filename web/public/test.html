@@ -59,7 +59,22 @@ try {
     }
     const {self}=practice.frame(0).view
     if (counts.join()!=="2,2,5" || !self.leader.rest || self.life!==15) throw Error("回復の結果")
-    report.textContent += "\nPASS  " + cases.length + " 件、山札切れの終局、チャクラ "+counts.join(" → ")
+    const halted=new Match(runtime,()=>{})
+    await halted.open("ordered")
+    const actions=[{kind:"support",source:"H4",cost:[0,3]},{kind:"pass"},{kind:"pass"}]
+    for(const [requestId,action] of actions.entries()) {
+      const {seq,player}=halted.frame(0).view
+      const result=await halted.submit(player,{action,requestId,baseSeq:seq,matchId:halted.id})
+      if (!result.ok) throw Error("保留前の操作 "+requestId)
+    }
+    for(const seat of [0,1]) {
+      const {frame}=halted.snapshot(seat)
+      const side=seat?frame.view.other:frame.view.self
+      if(frame.stopped?.kind!=="unresolved" || frame.view.winner!==null ||
+        frame.seq!==5 || side.chakra.join()!=="false,true,true,false,true" ||
+        frame.view.pending[0]?.number!=="N-004") throw Error("自動処理の保留")
+    }
+    report.textContent += "\nPASS  " + cases.length + " 件、山札切れの終局、チャクラ "+counts.join(" → ")+"、自動処理の保留"
   } finally {
     runtime.close()
   }
