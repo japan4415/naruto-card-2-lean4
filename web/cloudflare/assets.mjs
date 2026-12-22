@@ -1,3 +1,4 @@
+import {imageSources} from "../public/card-images.js"
 import {createHash} from "node:crypto"
 import {mkdir, readFile, rm, writeFile} from "node:fs/promises"
 import {dirname, join} from "node:path"
@@ -15,7 +16,7 @@ async function add(name) {
 
 // Only the current Lean runtime and program, never old builds, audit traces or test pages.
 for(const file of ["index.html","table.css","app.js","host.js","guide.js","draw.js",
-  "feedback.js","rtc.js","worker.js"]) await add(file)
+  "card-images.js","landscapes.svg","feedback.js","rtc.js","worker.js"]) await add(file)
 const config=JSON.parse(await add("engine/app.json"))
 for (const key of ["runtime","program"]) {
   const bundle=config[key]
@@ -39,7 +40,7 @@ files.set("_headers",Buffer.from(`/*
   X-Frame-Options: DENY
   Cache-Control: no-cache
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src ${imageSources()}; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
 `))
 await rm(output,{recursive:true,force:true})
 for(const [name,data] of files) {
