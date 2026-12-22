@@ -353,7 +353,7 @@ table.onpointerup=e=>{
       if(selected().support) send("set",{slot:+slot})
       return
     }
-    if(/^[LF]/.test(source) && /^x[LF]/.test(key)) {
+    if(/^[LF]/.test(source) && targets(frame.view,{key:source},"attack").includes(key)) {
       ui=fresh()
       select(source)
       select(key)

@@ -8,6 +8,9 @@ open Table NarutoCard
     a.seq == 15 && a.windowStart == some 15 && a.game.control.player a.game.turn == some .second &&
     (view a .first).compress == (view b .first).compress &&
     (view a .second).compress != (view b .second).compress &&
+    (hints a .first).compress == "{}" &&
+    (hints a .second).compress.contains "\"S0\":{\"issue\":\"\"" &&
+    (hints a .second).compress.contains "相手の手番には伏せた札" &&
     !(view a .first).compress.contains "N-018" && (view a .second).compress.contains "N-018"
   | _, _ => false
 
