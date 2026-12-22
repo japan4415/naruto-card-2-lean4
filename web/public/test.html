@@ -6,6 +6,7 @@
 <title>Lean WASM 照合</title>
 <pre id="report" style="white-space:pre-wrap">起動中</pre>
 <script type="module">
+import { Match, engine } from "./host.js"
 const report = document.querySelector("pre")
 const worker = new Worker("./worker.js", { type: "module" })
 try {
@@ -23,7 +24,23 @@ try {
     if (error || expected !== result) throw Error(error || "不一致 " + command)
     report.textContent += "\n" + command + "  " + (performance.now() - start).toFixed(1) + " ms"
   }
-  report.textContent += "\nPASS  " + cases.length + " 件"
+  const runtime = engine()
+  try {
+    const game = new Match(runtime, () => {})
+    await game.open("ordered")
+    for (let i=0; i<24; i++) {
+      const {player,seq} = game.frame(0).view
+      const outcome = await game.submit(player, {
+        matchId:game.id, requestId:i, baseSeq:seq, action:{kind:"end"},
+      })
+      if (!outcome.ok) throw Error("ターン終了 "+i)
+    }
+    const v = game.frame(0).view
+    if (v.winner!==1 || v.self.deck!==0 || v.seq!==98 || v.player!==null) throw Error("終局")
+    report.textContent += "\nPASS  " + cases.length + " 件と山札切れの終局"
+  } finally {
+    runtime.close()
+  }
 } catch (error) {
   report.textContent += "\nFAIL  " + error
 } finally {
