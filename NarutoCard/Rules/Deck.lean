@@ -47,17 +47,16 @@ theorem copy_limit {cfg : Config} {p : Seat} (h : LegalDeck cfg p)
   (h.2.2.2.2.2.2.2 c hc).2
 
 def Config.listed (cfg : Config) (p : Seat) :=
-  (cfg.roster p).all.all fun c => (cfg.catalog (cfg.key c).number).isSome
+  (cfg.roster p).all.all fun c => (cfg.card c).isSome
 
 theorem LegalDeck.listed {cfg : Config} {p : Seat} (h : LegalDeck cfg p) :
     cfg.listed p = true := by
   obtain ⟨_, _, leader, slot, _, pool, _, deck⟩ := h
   apply List.all_eq_true.mpr
   intro c hc
-  cases data : cfg.catalog (cfg.key c).number with
+  cases absent : cfg.card c with
   | some => rfl
   | none =>
-    have absent : cfg.card c = none := by simp [Config.card, data]
     simp only [Roster.all, List.mem_cons, List.mem_append] at hc
     rcases hc with eq | eq | mem | mem
     · subst c; simp [Config.isKind, absent] at leader
@@ -66,5 +65,10 @@ theorem LegalDeck.listed {cfg : Config} {p : Seat} (h : LegalDeck cfg p) :
       simp [Config.isKind, absent] at k
     · have k := (deck c mem).1
       simp [Config.compatible, absent] at k
+
+theorem LegalDeck.defined {cfg : Config} {p : Seat} (h : LegalDeck cfg p)
+    {id : CardId} (member : id ∈ (cfg.roster p).all) :
+    ∃ d, cfg.card id = some d :=
+  Option.isSome_iff_exists.mp (List.all_eq_true.mp h.listed id member)
 
 end NarutoCard

@@ -34,4 +34,14 @@ private def wrongLeader : Config := { demo with
   | .illegal "leader slot" => true
   | _ => false
 
+private def stale (id : CardId) : Config :=
+  { demo with key := fun c =>
+      if c = id then { demo.key c with revision := "old" } else demo.key c }
+
+-- A known number with no matching revision is missing data in every slot.
+#guard [0, 1, 2, 7].all fun i =>
+  match init (stale ⟨.second, i⟩) setup with
+  | .unsupported "missing catalog entry" => true
+  | _ => false
+
 end NarutoCard.Fixture
