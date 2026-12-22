@@ -24,11 +24,23 @@ def koSide (e : Edit cfg b) (p : Seat) : Edit cfg b :=
   ⟨e.board.set p { s with zones := s.zones.clearField }, fun h =>
     (e.keep h).set ((e.keep h p).zones (Zones.clearField_perm _) (e.keep h p).2.2.2.2), e.eventsRev⟩
 
-def koAll (e : Edit cfg b) := (e.koSide .first).koSide .second
+def noteKOs (e : Edit cfg b) (victims : List CardId) :=
+  if victims.isEmpty then e else e.note (.ko victims)
+
+theorem noteKOs_events (e : Edit cfg b) (victims : List CardId) :
+    (e.noteKOs victims).events =
+      e.events ++ (if victims.isEmpty then [] else [.ko victims]) := by
+  unfold noteKOs
+  split <;> simp
+
+def koAll (e : Edit cfg b) :=
+  let victims := (e.board .first).zones .field ++ (e.board .second).zones .field
+  ((e.koSide .first).koSide .second).noteKOs victims
 
 theorem koAll_side (e : Edit cfg b) (p : Seat) :
     e.koAll.board p = { e.board p with zones := (e.board p).zones.clearField } := by
-  cases p <;> rfl
+  simp only [koAll, noteKOs]
+  split <;> cases p <;> rfl
 
 theorem koAll_spec (e : Edit cfg b) (p : Seat) :
     (e.koAll.board p).zones .field = [] ∧

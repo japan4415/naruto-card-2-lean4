@@ -18,6 +18,7 @@ def exField (n : CardNo) (d : CardDef) := do
     (id1 9) (id1 7) (id1 8)) &&
   succeeds (e.playEX third (id1 9) (id1 7) (id1 8)) fun x =>
     let f := x.1
+    f.events == [.exCost [id1 7, id1 8]] &&
     (f.board .first).zones .field == [id1 9] &&
     (f.board .first).zones .trash == [id1 8, id1 7] &&
     x.2 == .choose .first (.twin (id1 9)) &&

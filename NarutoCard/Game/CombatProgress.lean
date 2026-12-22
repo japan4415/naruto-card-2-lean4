@@ -33,8 +33,9 @@ theorem hit_premises (hb : Board.OK cfg b) (e : Edit cfg b) (c : CardId) (d : Na
   intro hp
   dsimp only
   split
-  · apply move_premises hb _ _ (by decide) _ (by decide)
-    simpa [status, info, Board.set] using mem
+  · unfold knockOut
+    apply move_premises hb _ _ (by decide) _ (by decide)
+    simpa [note, status, info, Board.set] using mem
   · trivial
 
 private theorem damage_premises (hb : Board.OK cfg b) (e : Edit cfg b) (src dst : CardId)

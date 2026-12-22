@@ -44,13 +44,14 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
       if (e.read id).doubled then return ← .question "repeated doubling"
       return (e.status id fun u => { u with doubled := true }, q)
     let dst := if op == .bounce then Zone.hand else .trash
-    return (← e.move id.owner .field dst id, q)
+    let f ← e.move id.owner .field dst id
+    return (if op == .bounce then f else f.note (.ko [id]), q)
   | .koRested =>
     let f ← a.refs.foldlM (fun f target => do
       if f.ref target.id != target || !f.rested target.id then
         return ← .question "target changed before KO"
       f.move target.id.owner .field .trash target.id) e
-    return (f, q)
+    return (f.noteKOs (a.refs.map Reference.id), q)
   | .negate =>
     let some id := a.reply.against | .missing "negation target"
     if !q.pending.any (fun x => x.serial == id) then

@@ -62,7 +62,9 @@ private def withoutCounter (targets : List CardId) := do
   h.resolveSupport third a ⟨w.attack, []⟩
 
 #guard refused (withoutCounter [id1 7, id1 7])
+#guard succeeds (withoutCounter []) fun x => x.1.events.isEmpty
 #guard succeeds (withoutCounter [id1 7]) fun x =>
+  x.1.events == [.ko [id1 7]] &&
   (x.1.board .first).zones .field == [] && (x.1.board .first).zones .trash == [id1 7]
 
 private def pendingDeployment : Activation := ⟨0, reply, [], [.deploy], false⟩
