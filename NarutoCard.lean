@@ -105,3 +105,4 @@ import NarutoCard.Game.RecordFailure
 import NarutoCard.Game.MainAdjudication
 import NarutoCard.Game.AutomaticAdjudication
 import NarutoCard.Game.PlayerAdjudication
+import NarutoCard.Game.ActionCompletion
