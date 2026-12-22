@@ -65,3 +65,4 @@ import NarutoCard.Game.Resume
 import NarutoCard.Game.InspectCoverage
 import NarutoCard.Game.EntryShuffle
 import NarutoCard.Game.AnswerOpponent
+import NarutoCard.Game.AnswerCoverage
