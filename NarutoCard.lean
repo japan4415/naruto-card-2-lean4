@@ -88,3 +88,4 @@ import NarutoCard.Game.ResponseSpec
 import NarutoCard.Game.ResponsePayment
 import NarutoCard.Game.ResponseValidity
 import NarutoCard.Game.WindowSerials
+import NarutoCard.Game.ReachableNumbering
