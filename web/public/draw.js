@@ -177,6 +177,7 @@ export function draw(v,state) {
   const info = v.actor===v.self.seat ? "あなたの手番" : "相手の手番"
   const focus = document.activeElement?.dataset
   const offsets = Array.from(table.querySelectorAll(".field"),row=>row.scrollLeft)
+  table.classList.toggle("opening",state.opening)
   table.replaceChildren(seat(v,v.other,"相手"),sheet(v.other,true,state,images),
     div("divider",info+(v.phase==="window"?"　／　"+(player?"あなた":"相手")+"の応答":"")),
     sheet(v.self,false,state,images),seat(v,v.self,"自分"),hand(state.hand,images))
@@ -287,6 +288,42 @@ function cardIdentity(c) {
   return identity
 }
 
+function cardText(v,c) {
+  const parts=[cardIdentity(c),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
+    (c.kind==="leader"?"　 ライフ "+(c.key==="L"?v.self:v.other).life:c.hp!=null?"　 HP "+c.hp:"")+
+    (c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":""))]
+  if (c.text) parts.push(div("",c.text))
+  if (c.support) parts.push(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
+  return parts
+}
+
+// Only a face already visible to this seat can open a temporary preview.
+export function previewCard(v,b) {
+  if (!b.matches("#table .face[data-key]")) return
+  const c=cards(v).find(x=>x.key===b.dataset.key)
+  if(!c) return
+  const peek=$("#peek"), img=b.querySelector("img:not([hidden])")
+  peek.replaceChildren(...cardText(v,c))
+  if(img?.naturalWidth) {
+    const art=img.cloneNode()
+    art.width=img.naturalWidth
+    art.height=img.naturalHeight
+    art.onerror=()=>art.remove()
+    peek.prepend(art)
+  }
+  peek.hidden=false
+  const r=b.getBoundingClientRect(), gap=12
+  const w=peek.offsetWidth, h=peek.offsetHeight
+  const right=innerWidth-r.right, left=r.left
+  const above=b.closest(".hand") && r.top>=h+2*gap
+  const beside=!above && Math.max(left,right)>=w+2*gap
+  const x=beside ? (left>right ? r.left-w-gap : r.right+gap) : r.left+(r.width-w)/2
+  const y=beside ? r.top+(r.height-h)/2 :
+    (above || r.top>innerHeight-r.bottom ? r.top-h-gap : r.bottom+gap)
+  peek.style.left=Math.max(gap,Math.min(innerWidth-w-gap,x))+"px"
+  peek.style.top=Math.max(gap,Math.min(innerHeight-h-gap,y))+"px"
+}
+
 export function panel(v,state,buttons) {
   const {selected:c,heading,description,hint,payment,ready} = state
   const list = cards(v)
@@ -309,10 +346,7 @@ export function panel(v,state,buttons) {
       (a.targets?.length?" → "+a.targets.join("、"):"")+(a.against!=null?" → 発動 "+(a.against+1):"")))))
   if (c) {
     const detail = div("block detail",div("hint",c.key.startsWith("S") && !v.self.support[+c.key.slice(1)].up?"自分だけに見える伏せ札":"選択中"),
-      cardIdentity(c),div("hint","DMG "+c.dmg+"　 POW "+(c.pow ?? "?")+
-      (c.kind==="leader"?"　 ライフ "+(c.key==="L"?v.self:v.other).life:c.hp!=null?"　 HP "+c.hp:"")+(c.rest?"　レスト":"")+(c.blocked?"　攻撃不可":"")))
-    if (c.text) detail.append(div("",c.text))
-    if (c.support) detail.append(div("",c.support.timing+"　"+c.support.effect+"（"+c.support.cost+"枚）"))
+      ...cardText(v,c))
     for (const key of state.targets) {
       const target = list.find(card=>card.key===key)
       if (target) detail.append(div("targetInfo",div("hint","対象"),cardIdentity(target)))

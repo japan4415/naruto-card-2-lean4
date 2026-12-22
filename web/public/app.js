@@ -1,6 +1,6 @@
 import { signal, link } from "./rtc.js"
 import { engine, Match, delivery } from "./host.js"
-import { draw, panel, cards, enlarge } from "./draw.js"
+import { draw, panel, cards, enlarge, previewCard } from "./draw.js"
 import { clearMotion, feedback, returnCard } from "./feedback.js"
 import { actionHints, fillPayment, placement, targets } from "./guide.js"
 
@@ -53,6 +53,7 @@ function payment(c) {
 
 function render() {
   if (!frame) return
+  hidePeek()
   const restore=$("#panel").contains(document.activeElement) && document.activeElement.matches(":focus-visible")
   const v = frame.view, c = selected(), mine = ownTurn()
   const ready = connected && !sending && !drawTimer && !frame.stopped
@@ -89,6 +90,7 @@ function render() {
   else if (frame.opening) {
     heading="初手の確認"
     description=frame.ready?"相手の選択を待っています":"5枚を確認し、全て引き直すかを選びます。"
+    if(!c) hint="札の詳細はマウスを重ねるか長押しで確認できます。"
     if (!frame.ready) {confirm("このまま","keep");add("全部引き直す",()=>send("redraw"))}
   } else if (v.winner!==null) {
     description=v.winner===v.self.seat?"あなたの勝利":"相手の勝利"
@@ -177,7 +179,7 @@ function render() {
     }
   }
   if (c) add("選択を取り消す",cancel,"quiet")
-  const state = {...ui,selected:c,canSet,canSummon,options,hints,heading,description,hint,ready,payment:cost,hand}
+  const state = {...ui,opening:frame.opening,selected:c,canSet,canSummon,options,hints,heading,description,hint,ready,payment:cost,hand}
   closeZoom()
   if ($("#wide").open) $("#wide").close()
   $("#positions").replaceChildren()
@@ -341,6 +343,42 @@ function activate(target) {
     if (zone.startsWith("slot") && c.support) send("set",{slot:Number(zone.slice(4))})
   }
 }
+const peek=$("#peek")
+let peekSource,peekTimer
+function hidePeek() {
+  clearTimeout(peekTimer)
+  peekSource=null
+  if(!peek.hidden) {
+    peek.hidden=true
+    peek.replaceChildren()
+  }
+}
+function queuePeek(b,hold=false) {
+  if(!b || b===peekSource || (!hold && b.classList.contains("picked"))) return
+  hidePeek()
+  peekSource=b
+  peekTimer=setTimeout(()=>{
+    if(!frame || !b.isConnected || $("dialog[open]") || drag?.ghost) return
+    if(hold && drag?.b!==b) return
+    previewCard(frame.view,b)
+    if(hold && !peek.hidden) drag.inspected=true
+  },hold?420:190)
+}
+table.addEventListener("pointerover",e=>{
+  if(!drag && !e.buttons && e.pointerType==="mouse") queuePeek(e.target.closest(".face"))
+})
+table.addEventListener("pointerout",e=>{
+  if(!drag && peekSource?.contains(e.target) && !peekSource.contains(e.relatedTarget)) hidePeek()
+})
+table.addEventListener("focusin",e=>{
+  if(!drag && e.target.matches(".face:focus-visible")) queuePeek(e.target)
+})
+table.addEventListener("focusout",()=>{if(!drag) hidePeek()})
+document.addEventListener("pointerdown",hidePeek,true)
+window.addEventListener("scroll",hidePeek,true)
+window.addEventListener("resize",hidePeek)
+window.addEventListener("blur",hidePeek)
+
 // Move the already visible image into the top layer. The placeholder keeps
 // the picker at the same scroll position, even with two copies of one card.
 const zoom=$("#zoom")
@@ -354,6 +392,10 @@ function closeZoom() {
 }
 function inspectCard(e) {
   const card=e.target.closest(".card:not(.back,.ghost),.wideRow button")
+  if(card?.classList.contains("face") && (drag?.touch || e.pointerType==="touch")) {
+    e.preventDefault()
+    return
+  }
   const image=card?.querySelector("img.cardImage:not([hidden])")
   if (!image?.naturalWidth || !frame || zoom.open || drag?.ghost) return
   e.preventDefault()
@@ -377,24 +419,28 @@ zoom.oncontextmenu=e=>{e.preventDefault();closeZoom()}
 
 $("#expand").onclick=()=>{ if (frame && connected && !sending) enlarge(activate) }
 $("#collapse").onclick=()=>$("#wide").close()
-table.onclick=e=>{if(!ignoreClick)activate(e.target)}
+table.onclick=e=>{if(!ignoreClick || !e.detail)activate(e.target)}
 function release() {
+  hidePeek()
   drag?.ghost?.remove()
   drag=null
 }
 table.onpointerdown=e=>{
+  if(e.isPrimary) ignoreClick=false
   const b=e.target.closest("[data-key]")
   if(!b || !e.isPrimary || e.button!==0 || sending || drawTimer || !connected) return
   const rect=b.getBoundingClientRect()
   for (const anim of b.getAnimations()) anim.cancel()
-  drag={b,id:e.pointerId,dx:e.clientX-rect.x,dy:e.clientY-rect.y,x:e.clientX,y:e.clientY}
+  drag={b,id:e.pointerId,touch:e.pointerType==="touch",dx:e.clientX-rect.x,dy:e.clientY-rect.y,x:e.clientX,y:e.clientY}
   b.setPointerCapture(e.pointerId)
+  if(drag.touch && b.classList.contains("face")) queuePeek(b,true)
 }
 table.onpointermove=e=>{
-  if(!drag || e.pointerId!==drag.id) return
+  if(!drag || e.pointerId!==drag.id || drag.inspected) return
   const {b,dx,dy}=drag
   if(!drag.ghost) {
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+    hidePeek()
     const ghost=b.cloneNode(true)
     ghost.classList.add("ghost")
     ghost.removeAttribute("data-key")
@@ -415,18 +461,19 @@ function abortDrag(e) {
   if (!drag || (e && e.pointerId!==drag.id)) return
   const key=drag.b.dataset.key, rect=drag.ghost?.getBoundingClientRect()
   release()
+  if(!rect)return
   cancel()
   returnCard(key,rect)
 }
 table.onpointercancel=table.onlostpointercapture=abortDrag
 table.onpointerup=e=>{
   if(!drag || e.pointerId!==drag.id)return
-  const {b,ghost}=drag
+  const {b,ghost,inspected}=drag
   const source=b.dataset.key, rect=ghost?.getBoundingClientRect()
   release()
-  if(!ghost)return
+  if(!ghost && !inspected)return
   ignoreClick=true
-  setTimeout(()=>{ignoreClick=false},0)
+  if(inspected)return
   const target=document.elementFromPoint(e.clientX,e.clientY)
   const key=target?.closest("[data-key]")?.dataset.key
   if(key?.startsWith("H") && source.startsWith("H")){
