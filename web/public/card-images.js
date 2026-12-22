@@ -1,5 +1,5 @@
 // Trusted presentation data only. A peer supplies a visible card number, never a URL.
-// Current demo-deck thumbnails from torecoladesk.com, checked on 2026-12-22.
+// Current demo-deck thumbnails from torecadesk.com, checked on 2026-12-22.
 // See docs/card-images.md for the source, usage conditions and edition check.
 const base = "https://torecadesk.com/wp-content/uploads/2026/12/naruto-jp-"
 const thumbnail = name => base + name + "-215x300.webp"

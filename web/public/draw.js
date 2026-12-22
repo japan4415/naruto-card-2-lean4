@@ -108,7 +108,7 @@ function sheet(side, enemy, state, images) {
   zone(5,2,face(side.leader,images,side.life))
   zone(6,2,div("card back deck",el("span","",el("small","","山札"),side.deck)))
   zone(7,2,label("除外",side.exile))
-  const summon = div("card summon",symbol("","登場"))
+  const summon = div("card summon",symbol("","登場"),el("small","","SP-001"))
   illustrate(summon,"SP-001",images)
   if (side.summonRest) {
     summon.classList.add("rest")

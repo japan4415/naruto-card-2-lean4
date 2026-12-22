@@ -5,7 +5,7 @@ import {imageURL,imageSources} from "../public/card-images.js"
 
 const versioned=new Set(["N-001","N-008","N-012"])
 
-test("every printed practice number has its checked torecoladesk image", async()=>{
+test("every printed practice number has its checked torecadesk image", async()=>{
   const deck=await readFile(new URL("../../NarutoCard/Cards/Practice.lean",import.meta.url),"utf8")
   const numbers=new Set(deck.match(/(?:N|SP)-\d{3}/g))
   assert.equal(numbers.size,22)
