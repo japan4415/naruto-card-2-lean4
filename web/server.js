@@ -1,0 +1,100 @@
+import {createServer} from "node:http"
+import {randomBytes} from "node:crypto"
+import {readFile} from "node:fs/promises"
+import {resolve,sep,extname} from "node:path"
+import {fileURLToPath} from "node:url"
+
+const root = fileURLToPath(new URL("./public/",import.meta.url))
+const token = () => randomBytes(24).toString("base64url")
+const mime = {".wasm":"application/wasm",".js":"text/javascript",".css":"text/css",
+  ".html":"text/html; charset=utf-8",".json":"application/json"}
+
+// In-memory rendezvous only. Match data travels on the ordered RTCDataChannel.
+export function server(iceServers=[],iceTransportPolicy="all") {
+  const rooms = new Map()
+  function signal(body,reply) {
+    const {op,room,secret,message} = body
+    const now=Date.now()
+    for (const [id,r] of rooms) if(now-r.last > 30*60_000) rooms.delete(id)
+    if (op==="create") {
+      if (rooms.size>=128) return reply(503)
+      const id=token(), host=token(), invite=token()
+      rooms.set(id,{host,invite,last:now,queue:[[],[]],wait:[]})
+      return reply(200,{room:id,secret:host,invite,iceServers,iceTransportPolicy})
+    }
+    const r=rooms.get(room)
+    if (!r || typeof secret!=="string") return reply(403)
+    if (op==="join") {
+      if (r.invite!==secret) return reply(403)
+      r.invite=null
+      r.guest=token()
+      r.last=now
+      return reply(200,{room,secret:r.guest,iceServers,iceTransportPolicy})
+    }
+    const side=r.host===secret?0:r.guest===secret?1:-1
+    if(side<0) return reply(403)
+    r.last=now
+    if(op==="resume") return reply(200,{room,secret,iceServers,iceTransportPolicy})
+    if(op==="listen") {
+      if(r.queue[side].length) return reply(200,r.queue[side].shift())
+      r.wait[side]?.(null)
+      const done = value=>{
+        clearTimeout(timer)
+        r.wait[side]=null
+        reply(200,value)
+      }
+      const timer=setTimeout(()=>done(null),10000)
+      r.wait[side]=done
+      return
+    }
+    if(op!=="send" || !(side ? ["ready","answer"] : ["offer"]).includes(message?.type) ||
+       typeof message.id!=="string" || message.id.length>64 ||
+       (message.type!=="ready" && typeof message.sdp!=="string")) return reply(400)
+    const next=1-side
+    const item={type:message.type,id:message.id,sdp:message.sdp}
+    if(r.wait[next]) r.wait[next](item)
+    else {
+      if (r.queue[next].length>=4) r.queue[next].shift()
+      r.queue[next].push(item)
+    }
+    reply(200,{ok:true})
+  }
+
+  return createServer(async(req,res)=>{
+    res.setHeader("X-Content-Type-Options","nosniff")
+    res.setHeader("Referrer-Policy","no-referrer")
+    res.setHeader("Cache-Control","no-store")
+    const reply = (code,value=null)=>{
+      res.writeHead(code,{"Content-Type":"application/json"})
+      res.end(JSON.stringify(value))
+    }
+    try {
+      if(req.url==="/signal" && req.method==="POST") {
+        if(req.headers["content-type"]!=="application/json" ||
+           ![undefined,"same-origin"].includes(req.headers["sec-fetch-site"])) return reply(403)
+        const chunks=[]
+        let bytes=0
+        for await(const chunk of req) {
+          bytes+=chunk.length
+          if(bytes>32768) return reply(413)
+          chunks.push(chunk)
+        }
+        return signal(JSON.parse(Buffer.concat(chunks).toString()),reply)
+      }
+      if(req.method!=="GET" && req.method!=="HEAD") return reply(405)
+      const path=decodeURIComponent(req.url.split("?")[0])
+      const file=resolve(root,path==="/" ? "index.html" : "."+path)
+      if(!file.startsWith(root) || file.includes(sep+".")) return reply(404)
+      const data=await readFile(file)
+      res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream"})
+      res.end(data)
+    } catch(error) { reply(error.code==="ENOENT"?404:400) }
+  })
+}
+
+if (process.argv[1]===fileURLToPath(import.meta.url)) {
+  const host=process.env.HOST||"127.0.0.1"
+  const port=Number(process.env.PORT||4173)
+  server(JSON.parse(process.env.ICE_SERVERS||"[]"),process.env.ICE_POLICY||"all")
+    .listen(port,host,()=>console.log("対戦卓 http://"+host+":"+port))
+}
