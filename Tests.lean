@@ -40,6 +40,7 @@ import NarutoCard.Tests.Boundaries
 import NarutoCard.Tests.ShortDraw
 import NarutoCard.Tests.EmptyReveal
 import NarutoCard.Tests.AlternativeReply
+import NarutoCard.Tests.RegisteredReplay
 import NarutoCard
 import Lean.Util.CollectAxioms
 import Lean.Elab.Command
