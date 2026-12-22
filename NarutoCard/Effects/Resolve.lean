@@ -31,7 +31,8 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     return (← e.enter t p .support c, q)
   | .stop =>
     let some attack := q.attack | .missing "stop outside attack"
-    return (e, { q with attack := some { attack with stopped := true } })
+    let f := if attack.stopped then e else e.note (.stopped attack)
+    return (f, { q with attack := some { attack with stopped := true } })
   | .heal n => return (e.info p (fun i => { i with life := i.life + n }), q)
   | .lose n => return (e.info p (fun i => { i with life := i.life - n }), q)
   | .koAll => return (e.koAll, q)
@@ -57,7 +58,21 @@ def runOp (t : Turn) (a : Activation) (state : Edit cfg b × Queue) (op : Op) :
     if !q.pending.any (fun x => x.serial == id) then
       return ← .question "target already resolved"
     let rest := q.pending.map (fun x => if x.serial = id then { x with negated := true } else x)
-    return (e, { q with pending := rest })
+    return (e.note (.negated a.serial id), { q with pending := rest })
+
+theorem stop_event (t : Turn) (e : Edit cfg b) (a : Activation) (x : Attack)
+    (pending : List Activation) (live : x.stopped = false) :
+    (runOp t a (e, ⟨some x, pending⟩) .stop).eval =
+      .ok (e.note (.stopped x), ⟨some { x with stopped := true }, pending⟩) := by
+  simp [runOp, live, Pure.pure, Plan.eval]
+
+theorem negate_event (t : Turn) (e : Edit cfg b) (a : Activation) (q : Queue) (id : Nat)
+    (target : a.reply.against = some id)
+    (pending : q.pending.any (fun x => x.serial == id) = true) :
+    (runOp t a (e, q) .negate).eval =
+      .ok (e.note (.negated a.serial id), { q with
+        pending := q.pending.map (fun x => if x.serial = id then { x with negated := true } else x) }) := by
+  simp [runOp, target, pending, Pure.pure, Plan.eval]
 
 def resolveOps (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
     Plan (Edit cfg b × Queue) := do
@@ -65,6 +80,12 @@ def resolveOps (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
     let refund ← Plan.known cfg.rulings.refundNegated "refund negated payment"
     return (if refund then e.refund a.reply.card.owner a.reply.cost else e, tail)
   a.ops.foldlM (runOp t a) (e, tail)
+
+theorem negated_skips_ops (t : Turn) (e : Edit cfg b) (a : Activation) (q : Queue)
+    (off : a.negated = true) (refund : Bool) (known : cfg.rulings.refundNegated = some refund) :
+    (e.resolveOps t a q).eval =
+      .ok (if refund then e.refund a.reply.card.owner a.reply.cost else e, q) := by
+  simp [resolveOps, off, Plan.known, known, Bind.bind, Plan.bind, Pure.pure, Plan.eval]
 
 def resolveSupport (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
     Plan (Edit cfg b × Queue) := do
