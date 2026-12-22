@@ -41,6 +41,17 @@ async function open(url="/") {
   return f
 }
 const card=(f,key)=>q(f,'#table [data-key="'+key+'"]')
+async function checkImages(f) {
+  const faces=[...f.contentDocument.querySelectorAll("#table .card")].filter(b=>
+    b.classList.contains("summon") || b.querySelector(".no"))
+  await until(()=>faces.length && faces.every(b=>{
+    const img=b.querySelector("img")
+    return img?.naturalWidth && !img.hidden && img.alt==="" &&
+      img.referrerPolicy==="no-referrer" && !img.draggable
+  }),"表向きの札の画像")
+  check(!q(f,".back img,.energy img"),"裏向きの札に画像がある")
+  return faces.map(b=>b.querySelector("img"))
+}
 const turn=f=>ready(f,"ターンを終える")
 const end=async f=>{
   click(f,"ターンを終える")
@@ -51,6 +62,12 @@ async function solo() {
   const f=await open()
   await until(()=>ready(f,"伏せ札を確認"),"練習開始")
   check(q(f,"#audio").ariaPressed==="false","音の初期値")
+  const original=await checkImages(f)
+  check(original.length===11 && new Set(original.map(img=>img.src)).size<original.length,"同じ絵柄の複数枚")
+  click(f,"伏せ札を確認")
+  check(original.every(img=>img.isConnected),"選択時に画像を読み直した")
+  check(!card(f,"S0").querySelector("img"),"伏せ札の確認時に画像が見える")
+  click(f,"選択を取り消す")
   // Observe only this test frame's own Worker. The app has no test input channel.
   const submitted=[]
   let first
@@ -76,6 +93,8 @@ async function solo() {
   card(f,"H2").click()
   click(f,"#expand")
   const large=[...f.contentDocument.querySelectorAll("#positions button")]
+  check(q(f,"#positions img") && !large.some(b=>b.textContent.includes("セット") && b.querySelector("img")),
+    "拡大したカードと置き場の区別")
   check(large.length && large.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44),"操作領域")
   click(f,"枠2にセット")
   await until(()=>turn(f) && card(f,"S1"),"拡大表示でセット")
@@ -121,11 +140,22 @@ async function solo() {
     await until(()=>turn(f) && card(f,"S3"),"非公開のセット")
     await end(f)
     check(first.other.support[3]?.face===null,"公開側の枠")
+    await checkImages(f)
     return JSON.stringify([first,q(f,"#table").outerHTML,q(f,"aside").outerHTML])
   }
   const a=await masked("H2","N-018"), b=await masked("H5","N-015")
   check(a===b && !a.includes("N-018") && !a.includes("N-015"),"非公開の札が判別可能")
-  return "先攻の表示データ・DOM・読み上げ用属性・履歴が一致"
+  // Fail an actual image decode, then force a redraw within the retry delay.
+  const hand=card(f,"H0"), number=hand.querySelector(".no").textContent
+  const url=hand.querySelector("img").src
+  const failed=[...f.contentDocument.querySelectorAll("#table img")].filter(img=>img.src===url)
+  for(const img of failed) img.src="data:,"
+  await until(()=>failed.every(img=>!img.isConnected),"画像エラーからの復帰")
+  hand.click()
+  check(!card(f,"H0").querySelector("img"),"画像エラー直後の再取得")
+  check(card(f,"H0").innerText.includes(number),"画像エラー時のカード番号")
+  check(ready(f,"選択を取り消す"),"画像エラー時の選択操作")
+  return "伏せ札の種類によらず先攻の表示が一致。画像の再利用と取得失敗後の操作を確認"
 }
 
 async function pair() {
@@ -152,6 +182,8 @@ async function pair() {
   click(g,"#join")
   await until(()=>ready(g,"伏せ札を確認"),"2席の接続")
   const initial=await route()
+  await Promise.all([checkImages(h),checkImages(g)])
+  check(!card(h,"xS0") && !card(g,"S0").querySelector("img"),"発動前の伏せ札")
   click(g,"伏せ札を確認")
   click(g,'#table [data-pay="2"]')
   click(g,"発動する")
@@ -161,7 +193,9 @@ async function pair() {
   await reloaded
   await until(()=>q(g,"#panel")?.innerText.includes("N-018") && ready(h,"パスする"),"復帰")
   const resumed=await route()
-  check(card(h,"xS0") && card(g,"S0"),"発動した枠")
+  await Promise.all([checkImages(h),checkImages(g)])
+  check(card(h,"xS0").querySelector("img").src===card(g,"S0").querySelector("img").src,
+    "公開後の両席の画像")
   for (const [f,n] of [[h,0],[g,1]]) {
     const sheet=f.contentDocument.querySelectorAll(".sheet")[n]
     check(sheet.querySelectorAll(".energy").length===4 &&

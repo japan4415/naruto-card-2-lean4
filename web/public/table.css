@@ -70,8 +70,7 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .card .no,.card .stat,.card .role {width:88%;padding:.48cqw 0;white-space:nowrap; font-size:1.55cqw}
 .card .no {color:var(--ink);background:white;font-weight:900;font-style:italic;clip-path:polygon(0 0,100% 0,100% 66%,87% 100%,0 100%)}
 .card .stat {background:#222536;font-style:italic;font-size:2.35cqw}
-.card .role {font-size:1.36cqw;background:#191b2a53;border-bottom:.5cqw solid var(--orange)}
-.card .power {padding-top:.7cqw}
+.card .role {font-size:1.36cqw;padding:.23cqw 0;border-bottom:.25cqw solid var(--orange)}
 .card.rest .power {font-size:1.46cqw}
 .energy,.summon,.back {--color:#232534; overflow:visible}
 .energy {background:linear-gradient(135deg,transparent 37%,#ffd05c7a 37% 42%,transparent 42% 58%,#ffd05c7a 58% 63%,transparent 63%),linear-gradient(155deg,#ffb326,#ed5a0b)}
@@ -103,9 +102,20 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .hand .card:first-child {margin-left:0}
 .hand .card:is(:hover,:focus-visible,.picked) {rotate:0deg; translate:0 -1cqw;z-index:6}
 .hand .no {position:absolute;bottom:.45cqw;padding:.55cqw 2.6cqw .55cqw 0;border-top:.45cqw solid var(--orange); font-size:1.4cqw}
-.art {width:90%;height:90%;position:relative;background:radial-gradient(circle at 46% 35%,var(--sun) 0 19%,transparent 20%),linear-gradient(145deg,var(--sky),#292a43)}
-.art:before,.art:after {content:"";position:absolute;inset:0;background:#18182bca;clip-path:polygon(0 46%,14% 38%,38% 52%,65% 29%,100% 51%,100% 100%,0 100%)}
-.art:after {background:var(--light);clip-path:polygon(0 68%,85% 35%,25% 64%,100% 50%,0 79%)}
+.cardImage {pointer-events:none;object-fit:cover}
+.card .cardImage {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
+.card > .cardImage {inset:4%;width:92%;height:92%}
+.sheet .card > :is(.role,.stat,.no,.power) {position:relative}
+.card > .role,.card > .power {background:var(--contrast)}
+.card > .power {width:88%;padding:.48cqw 0}
+.sheet .card:has(> .power) {justify-content:flex-end;padding-bottom:.4cqw}
+.sheet .card.rest:has(> .power) {padding-bottom:.2cqw}
+.sheet .card:has(> .role) {justify-content:space-between;padding:.25cqw 0}
+.sheet .card > .stat {align-self:flex-start;margin-left:5%;width:54%;padding:.3cqw 0;border-radius:0 .6cqw .6cqw 0}
+.sheet .card.rest:has(> .role) > span:not(.check) {padding:.06cqw 0}
+.sheet .card.rest > .stat {width:46%;font-size:2.35cqw}
+.summon > :is(span,small) {position:relative;background:var(--ink);padding:.4cqw .65cqw}
+.art {width:90%;height:90%;position:relative;background:linear-gradient(145deg,var(--color),#292a43)}
 .art i,.art b,.art em {position:absolute;width:39%;height:30%;padding-top:.45cqw;font:bold italic 2.08cqw/1.1 system-ui;z-index:1}
 .art i {left:0;top:0;background:white;color:var(--contrast);clip-path:polygon(0 0,100% 0,0 100%);padding-right:1.15cqw}
 .art b {right:0;top:0;background:var(--contrast);border:solid white;border-width:0 0 .25cqw .25cqw;transform:skew(-6deg)}
@@ -122,6 +132,8 @@ aside {padding:1rem 8px 0 0;min-width:0}
 #wide .bar {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--ink);padding:12px 0;z-index:1}
 #wide h3 {font-size:.91rem;margin:14px 0 6px;color:var(--muted)}
 .wideRow {display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.wideRow button:has(img) {display:flex;align-items:center;gap:.65rem}
+.wideRow .cardImage {width:clamp(58px,18vw,84px);outline:1px solid #ffffff45;aspect-ratio:49/66;object-fit:contain;flex:none;border-radius:4px}
 .wideRow button {font-size:.95rem;text-align:left;min-height:48px;padding:.6rem .65rem}
 .wideRow :is(.red,.blue) {border-inline-start:6px solid var(--color)}
 .wideRow .candidate {border-style:dashed}
