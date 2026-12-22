@@ -104,7 +104,7 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .face {--value-size:1.48cqw}
 .face.rest {--value-size:1.75cqw}
 .hand .face {--value-size:2.08cqw}
-.face > :is(.damage,.power,.cost) {
+.face > :is(.damage,.power,.cost,.ex) {
   position:absolute;display:flex;align-items:center;justify-content:center;
   font-size:var(--value-size);line-height:1;font-weight:850;letter-spacing:-.025em;
   height:1.24em;padding:0 .22em;white-space:nowrap;pointer-events:none
@@ -113,7 +113,9 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,28vw,376px);
 .face > .power {top:0;right:0;padding-inline:.15em;letter-spacing:-.05em;background:var(--ink);border-radius:0 .35cqw 0 .4em}
 .slash {font-size:.9em;color:#c5c9da}
 .life {color:#ffca71}
-.cost {bottom:0;left:0;gap:.13em;background:var(--orange);color:var(--ink);border-radius:0 .4em 0 .35cqw}
+.cost,.ex {bottom:0;left:0;color:var(--ink);border-radius:0 .4em 0 .35cqw}
+.ex {background:#ffca71;font-style:italic}
+.cost {gap:.13em;background:var(--orange)}
 .cost:before {content:"";width:.64em;height:.93em;background:currentColor;clip-path:polygon(45% 0,100% 0,65% 40%,100% 40%,20% 100%,38% 58%,0 58%)}
 .face .check {top:auto;right:.1cqw;bottom:.1cqw;width:2.6cqw;height:2.6cqw;font-size:1.65cqw;border-width:.22cqw}
 #motion {position:absolute;inset:0;z-index:12;pointer-events:none}

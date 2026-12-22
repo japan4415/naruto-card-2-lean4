@@ -62,6 +62,7 @@ export function cards(v) {
 function face(c,images,life) {
   const rest = !c.key.startsWith("H") && c.rest
   const b = el("button","card face "+c.color+(rest ? " rest":""))
+  const ex = c.kind==="ex"
   const cost = c.support?.cost ?? c.mainCost
   const power = c.pow ?? "?"
   const health = life ?? c.hp ?? "?"
@@ -70,10 +71,11 @@ function face(c,images,life) {
   illustrate(b,c.number,images)
   b.append(symbol("no",c.number),symbol("damage",c.dmg ?? "?"),
     el("span","power",power,symbol("slash","/"),symbol(life!=null?"life":"hp",health)))
-  if (cost>0) b.append(symbol("cost",cost))
+  if (ex) b.append(symbol("ex","EX"))
+  else if (cost>0) b.append(symbol("cost",cost))
   b.setAttribute("aria-label",c.number+"　DMG "+c.dmg+"　POW "+power+
     (life!=null ? "　ライフ " : "　HP ")+health+
-    (cost>0 ? "　チャクラ "+cost+"枚":"")+(rest?"　レスト":""))
+    (ex ? "　EX" : cost>0 ? "　チャクラ "+cost+"枚":"")+(rest?"　レスト":""))
   return b
 }
 
