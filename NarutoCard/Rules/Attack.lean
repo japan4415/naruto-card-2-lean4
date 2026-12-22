@@ -64,11 +64,23 @@ theorem first_haste (e : Edit cfg b) (t : Turn) (src dst : CardId)
   | none => rfl
   | some allowed => cases allowed <;> rfl
 
+def knockOut (e : Edit cfg b) (c : CardId) :=
+  (e.note (.ko [c])).move c.owner .field .trash c
+
+theorem knockOut_effect {e f : Edit cfg b} {c : CardId}
+    (ok : (e.knockOut c).eval = .ok f) :
+    (f.board c.owner).zones = (e.board c.owner).zones.transfer .field .trash c ∧
+    f.events = e.events ++ [.ko [c]] := by
+  unfold knockOut at ok
+  obtain ⟨board, events⟩ := move_effect ok
+  rw [board, events, note_events]
+  simp [Board.set, note]
+
 def hit (e : Edit cfg b) (c : CardId) (d : Nat) : Plan (Edit cfg b) := do
   let hp ← Plan.printed ((cfg.card c).bind CardDef.hp) "target HP"
   let total := (e.read c).wounds + d
   let f := e.status c fun u => { u with wounds := total }
-  if remaining hp total = 0 then f.move c.owner .field .trash c else return f
+  if remaining hp total = 0 then f.knockOut c else return f
 
 def applyDamage (e : Edit cfg b) (src dst : CardId) : Plan (Edit cfg b) := do
   if dst = (cfg.roster dst.owner).leader then
@@ -101,8 +113,7 @@ theorem hit_survives (e : Edit cfg b) (c : CardId) (d hp : Nat)
 
 theorem hit_lethal (e : Edit cfg b) (c : CardId) (d hp : Nat)
     (known : (cfg.card c).bind CardDef.hp = some hp) (ko : hp ≤ (e.read c).wounds + d) :
-    e.hit c d = (e.status c (fun u => { u with wounds := (e.read c).wounds + d })).move
-      c.owner .field .trash c := by
+    e.hit c d = (e.status c (fun u => { u with wounds := (e.read c).wounds + d })).knockOut c := by
   simp [hit, known, Plan.printed, Bind.bind, Plan.bind, remaining_zero, ko]
 
 end NarutoCard.Edit

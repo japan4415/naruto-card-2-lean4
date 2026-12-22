@@ -53,17 +53,25 @@ private def hypothesis : Rulings := { newestFirst := some true, spentDestination
     refundNegated := some true, spentDestination := some .exile }) fun x =>
   (x.1.board .second).zones .exile == [id2 7] && (x.1.board .first).zones .exile == [id1 8]
 
-private def withoutCounter (targets : List CardId) := do
+private def withoutCounter (targets : List CardId) (two := false) := do
   let e := Edit.begin (counterCfg hypothesis) board
-  let f ← e.enter third .first .hand (id1 7)
+  let base ← if two then e.enter third .second .hand (id2 8) else pure e
+  let f ← base.enter third .first .hand (id1 7)
   let g ← (f.rest (id1 7)).setSupport .second (id2 7)
-  let (h, w) ← g.respond third window { reply with cost := [id2 2, id2 3], targets := targets }
+  let (h, w) ← (if two then g.rest (id2 8) else g).respond third window
+    { reply with cost := [id2 2, id2 3], targets := targets }
   let [a] := w.pending | Plan.deny "one activation expected"
   h.resolveSupport third a ⟨w.attack, []⟩
 
 #guard refused (withoutCounter [id1 7, id1 7])
+#guard succeeds (withoutCounter []) fun x => x.1.events.isEmpty
 #guard succeeds (withoutCounter [id1 7]) fun x =>
+  x.1.events == [.ko [id1 7]] &&
   (x.1.board .first).zones .field == [] && (x.1.board .first).zones .trash == [id1 7]
+
+#guard succeeds (withoutCounter [id1 7, id2 8] true) fun x =>
+  x.1.events == [.ko [id1 7, id2 8]] &&
+  (x.1.board .first).zones .field == [] && (x.1.board .second).zones .field == []
 
 private def pendingDeployment : Activation := ⟨0, reply, [], [.deploy], false⟩
 

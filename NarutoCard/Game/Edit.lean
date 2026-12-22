@@ -79,6 +79,16 @@ def move (e : Edit cfg b) (p : Seat) (src dst : Zone) (c : CardId) :
   return ⟨e.board.set p { s with zones := z }, fun h =>
     (e.keep h).set ((e.keep h p).zones (Zones.move_perm moved) bounded.down), e.eventsRev⟩
 
+theorem move_effect {e f : Edit cfg b} {p : Seat} {src dst : Zone} {c : CardId}
+    (ok : (e.move p src dst c).eval = .ok f) :
+    f.board = e.board.set p { e.board p with zones := (e.board p).zones.transfer src dst c } ∧
+    f.events = e.events := by
+  simp only [move, Plan.need, Bind.bind, Plan.bind, Pure.pure, Plan.eval] at ok
+  split at ok <;> try contradiction
+  split at ok <;> try contradiction
+  cases ok
+  exact ⟨rfl, rfl⟩
+
 def shuffle (e : Edit cfg b) (p : Seat) (xs : List CardId) : Plan (Edit cfg b) := do
   let s := e.board p
   let valid ← Plan.need (xs.Perm (s.zones .deck)) "not a permutation"

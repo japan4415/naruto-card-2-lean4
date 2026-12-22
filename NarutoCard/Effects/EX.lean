@@ -22,7 +22,8 @@ def sacrifice (e : Edit cfg b) (p : Seat) (a b' : CardId) (n : Nat) :
     let y ← e.offense b'
     let _ ← Plan.need (n ≤ x.power ∧ n ≤ y.power) "insufficient power"
   let f ← e.move p .field .trash a
-  f.move p .field .trash b'
+  let g ← f.move p .field .trash b'
+  return g.note (.exCost [a, b'])
 
 theorem no_double_sacrifice (e : Edit cfg b) (p : Seat) (c : CardId) (n : Nat) :
     (e.sacrifice p c c n).eval = .illegal "two distinct characters" := by
@@ -79,7 +80,7 @@ def playSingle (e : Edit cfg b) (t : Turn) (c a : CardId) :
     let stats ← e.offense a
     let _ ← Plan.need (minimum ≤ stats.power) "insufficient power"
   let f ← e.move p .field .trash a
-  let g ← f.enter t p .hand c
+  let g ← (f.note (.exCost [a])).enter t p .hand c
   match effect with
   | .named name => return (g, .choose p (.named name))
   | .reveal =>

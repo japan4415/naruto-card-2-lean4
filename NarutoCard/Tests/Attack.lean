@@ -25,10 +25,10 @@ private def strike (e : Edit demo board) (src dst : CardId) := do
     refused (f.declare third (id1 7) (id2 0))
 #guard succeeds battle fun e =>
   succeeds (strike e (id1 0) (id2 8)) fun f =>
-    (f.read (id2 8)).wounds == 3 && (f.read (id1 0)).wounds == 0 &&
+    f.events.isEmpty && (f.read (id2 8)).wounds == 3 && (f.read (id1 0)).wounds == 0 &&
     (f.finishTurn.read (id2 8)).wounds == 0 &&
     succeeds (strike (f.status (id1 7) fun u => { u with bonus := 1 }) (id1 7) (id2 8)) fun g =>
       (g.board .second).zones .trash == [id2 8] && (g.board .second).zones .field == [] &&
-      (g.read (id1 7)).wounds == 0
+      g.events == [.ko [id2 8]] && (g.read (id1 7)).wounds == 0
 
 end NarutoCard.Fixture

@@ -12,6 +12,14 @@ def ok {α : Type} (r : Outcome α) (test : α → Bool) : Bool :=
 
 #guard ok (stepWithEvents demo mainState (.play .first .endMain)) fun (_, es) => es.isEmpty
 
+-- A lethal hit reports one KO. The following input starts with an empty log.
+#guard succeeds battle fun e =>
+  let f := e.status (id2 8) fun u => { u with wounds := 4 }
+  succeeds (f.declare third (id1 0) (id2 8)) fun (g, a) =>
+    ok (stepWithEvents demo ⟨g.board, third, .combat a⟩ .auto) fun (s, es) =>
+      es == [.ko [id2 8]] && (s.board .second).zones .trash == [id2 8] &&
+      ok (stepWithEvents demo s (.play .first .endMain)) fun (_, next) => next.isEmpty
+
 private def critical : GameState :=
   { mainState with board := (edit.info .second fun i => { i with life := 1 }).board }
 
