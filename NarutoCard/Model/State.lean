@@ -99,7 +99,17 @@ def Control.activations : Control → List Activation
 
 def Control.valid (cfg : Config) (t : Turn) (b : Board) (c : Control) : Bool :=
   c.aligned t b && c.ids.all (fun id => (cfg.roster id.owner).all.contains id) &&
-    c.activations.all (fun a => decide (a.recorded cfg))
+    c.activations.all (fun a => decide (a.recorded cfg)) &&
+    decide (c.activations.map (fun a => a.reply.card)).Nodup &&
+    decide (c.activations.flatMap (fun a => a.reply.cost)).Nodup
+
+theorem Control.valid_spec {cfg : Config} {t : Turn} {b : Board} {c : Control} :
+    c.valid cfg t b = true ↔ c.aligned t b = true ∧
+      c.ids.all (fun id => (cfg.roster id.owner).all.contains id) = true ∧
+      c.activations.all (fun a => decide (a.recorded cfg)) = true ∧
+      (c.activations.map (fun a => a.reply.card)).Nodup ∧
+      (c.activations.flatMap (fun a => a.reply.cost)).Nodup := by
+  simp only [valid, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
 
 def WellFormed (cfg : Config) (s : GameState) :=
   Board.OK cfg s.board ∧ s.control.valid cfg s.turn s.board = true
@@ -107,7 +117,7 @@ def WellFormed (cfg : Config) (s : GameState) :=
 theorem WellFormed.activation {cfg : Config} {s : GameState} {a : Activation}
     (wf : WellFormed cfg s) (mem : a ∈ s.control.activations) :
     a.recorded cfg :=
-  of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true _ _ |>.mp wf.2).2 a mem)
+  of_decide_eq_true (List.all_eq_true.mp (Control.valid_spec.mp wf.2).2.2.1 a mem)
 
 theorem Activation.recorded.text {cfg : Config} {a : Activation} (h : a.recorded cfg) :
     ∃ ability, (cfg.card a.reply.card).bind CardDef.support = some ability ∧
@@ -121,14 +131,14 @@ theorem Activation.recorded.text {cfg : Config} {a : Activation} (h : a.recorded
 theorem WellFormed.reference {cfg : Config} {s : GameState} {id : CardId}
     (wf : WellFormed cfg s) (mem : id ∈ s.control.ids) :
     id ∈ (cfg.roster id.owner).all ∧ ∃ d, cfg.card id = some d := by
-  have ids := (Bool.and_eq_true _ _ |>.mp (Bool.and_eq_true _ _ |>.mp wf.2).1).2
+  have ids := (Control.valid_spec.mp wf.2).2.1
   have known := List.contains_iff_mem.mp (List.all_eq_true.mp ids id mem)
   exact ⟨known, (wf.1 id.owner).1.defined known⟩
 
 theorem WellFormed.choice_nonempty {cfg : Config} {s : GameState}
     (wf : WellFormed cfg s) {p : Seat} {dest : Destination}
     (h : s.control = .choose p (.hand dest)) : (s.board p).zones .hand ≠ [] := by
-  have valid := (Bool.and_eq_true _ _ |>.mp (Bool.and_eq_true _ _ |>.mp wf.2).1).1
+  have valid := (Control.valid_spec.mp wf.2).1
   rw [h] at valid
   simp [Control.aligned] at valid
   exact valid.2

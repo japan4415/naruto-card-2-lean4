@@ -71,6 +71,15 @@ private def checkRecord (a : Activation) :=
     refs := [⟨id1 7, 1⟩] }
 #guard !checkRecord { pending with refs := [⟨id1 7, 1⟩] }
 
+private def pairValid (card cost : CardId) :=
+  let cfg := install (install demo (id2 7) "N-008" Cards.n008) (id2 8) "N-008" Cards.n008
+  let second := { pending with serial := 1, reply := { reply with card, cost := [cost] } }
+  (Control.window { window with pending := [second, pending] }).valid cfg third board
+
+#guard pairValid (id2 8) (id2 3)
+#guard !pairValid (id2 7) (id2 3)
+#guard !pairValid (id2 8) (id2 2)
+
 private def response : Window :=
   { window with passed := true, pending :=
       [⟨1, { reply with card := id1 8 }, [], [], false⟩, ⟨0, reply, [], [], false⟩] }
