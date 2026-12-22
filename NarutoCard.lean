@@ -38,3 +38,4 @@ import NarutoCard.Effects.KO
 import NarutoCard.Game.SupportProgress
 import NarutoCard.Game.Payment
 import NarutoCard.Rules.Deployment
+import NarutoCard.Rules.Recovery
