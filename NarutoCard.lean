@@ -74,3 +74,4 @@ import NarutoCard.Game.ResolutionChoice
 import NarutoCard.Game.EXChoice
 import NarutoCard.Game.ActivationPayment
 import NarutoCard.Game.MainChoice
+import NarutoCard.Game.ChoiceOpponent

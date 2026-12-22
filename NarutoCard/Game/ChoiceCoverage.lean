@@ -17,9 +17,9 @@ def Request.Known (cfg : Config) (b : Board) (p : Seat) (r : Request) (a : Answe
   | _, _ => True
 
 theorem Reachable.choice_covered_iff (reach : Reachable cfg s) (phase : s.control = .choose p r)
-    (other : defeated .demo s.board p.other = false) (a : Answer) :
+    (a : Answer) :
     Covered cfg s (.play p (.answer a)) ↔ r.Known cfg s.board p a := by
-  rw [reach.answer_covered_iff phase other]
+  rw [reach.answer_covered_iff phase]
   have wf := reachable_wf reach
   cases r <;> cases a
   case twin.search => exact Edit.twin_covered_iff wf.1 ..
@@ -45,7 +45,7 @@ theorem Reachable.choice_covered_iff (reach : Reachable cfg s) (phase : s.contro
     Plan.bind, Pure.pure]
 
 theorem Reachable.choice_covered (reach : Reachable cfg s) (phase : s.control = .choose p r)
-    (other : defeated .demo s.board p.other = false) (i : Input)
+    (i : Input)
     (known : ∀ a, i = .play p (.answer a) → r.Known cfg s.board p a) : Covered cfg s i := by
   cases h : i.routed s.turn s.control with
   | false => exact covered_unrouted cfg h
@@ -56,6 +56,6 @@ theorem Reachable.choice_covered (reach : Reachable cfg s) (phase : s.control = 
       cases act <;> simp [Input.routed, phase] at h
       next a =>
         subst who
-        exact (reach.choice_covered_iff phase other a).mpr (known a rfl)
+        exact (reach.choice_covered_iff phase a).mpr (known a rfl)
 
 end NarutoCard
