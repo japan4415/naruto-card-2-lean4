@@ -7,14 +7,17 @@ export default defineConfig({
     name,
     entrypoint,
     compatibilityDate:"2026-10-01",
+    domains:["kagefusha.discord.jp"],
     workersDev:true,
     assets:{
       notFoundHandling:"none",
-      runWorkerFirst:["/signal","/signal/*"],
+      runWorkerFirst:["/","/index.html","/auth/*","/signal","/signal/*"],
     },
     exports:{ SignalingRoom:exports.durableObject({storage:"sqlite"}) },
     env:{
       ASSETS:bindings.assets(),
+      DB:bindings.d1({name:"kagefusha-accounts",id:"f6eaeeba-88ba-41dd-a4e8-8f2439df5a23"}),
+      AUTH_LIMIT:bindings.rateLimit({namespace:"27462",simple:{limit:30,period:60}}),
       ROOMS:bindings.durableObject({worker:name,exportName:"SignalingRoom"}),
       ROOM_LIMIT:bindings.rateLimit({namespace:"27461",simple:{limit:30,period:60}}),
       TURN_KEY_ID:bindings.secret(),

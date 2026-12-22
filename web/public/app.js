@@ -1,4 +1,5 @@
 import { signal, link } from "./rtc.js"
+import { accounts } from "./account.js"
 import { engine, Match, delivery } from "./host.js"
 import { draw, panel, cards, enlarge, previewCard } from "./draw.js"
 import { clearMotion, feedback, returnCard } from "./feedback.js"
@@ -548,6 +549,17 @@ $("#practice").onclose=()=>{
 }
 const lobby=$("#lobby")
 const locationHash=()=>new URLSearchParams(location.hash.slice(1))
+const refreshAccount=accounts(()=>{
+  if(local) return
+  const room=locationHash().get("room")
+  if(room) {
+    sessionStorage.removeItem("seat:"+room)
+    sessionStorage.removeItem("pending:"+room)
+  }
+  $("#invite").value=""
+  clearInvite()
+  start()
+})
 function clearInvite() {
   history.replaceState(null,"",location.pathname)
   $("#connect").textContent="通信対戦"
@@ -559,10 +571,13 @@ function showLobby() {
   const join=locationHash().get("join")
   const resume=locationHash().get("room")
   $("#join").hidden=!(join||resume) || (!local && connected)
+  $("#join").textContent=resume?"対戦に復帰する":"対戦に参加する"
   $("#hostOptions").hidden=!!(join||resume||(!local && !connected))
   $("#roomLink").hidden=local || !!(join||resume) || connected || !$("#invite").value
+  $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
   $("#lobbyError").textContent=""
   lobby.showModal()
+  refreshAccount()
 }
 function waiting() {
   $("#expand").disabled=true
@@ -699,7 +714,11 @@ async function connect(host) {
 async function initiate(host){
   $("#create").disabled=$("#join").disabled=true
   $("#lobbyError").textContent=""
-  try {await connect(host)} catch(e) {$("#lobbyError").textContent=e.message;tell(e.message)}
+  try {await connect(host)} catch(e) {
+    if(e.status===401 || !lobby.open) showLobby()
+    $("#lobbyError").textContent=e.message
+    tell(e.message)
+  }
   finally {$("#create").disabled=$("#join").disabled=false}
 }
 

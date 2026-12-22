@@ -15,17 +15,27 @@ export function parseSignal(seat:Seat, raw:unknown) {
 
 export interface Room {
   host:string
+  hostPlayer:string
   invite?:string
   guest?:string
+  guestPlayer?:string
   expires:number
 }
 
-export function admit(room:Room, op:string, secret:unknown) {
-  if (!isToken(secret) || room.expires<=Date.now()) return null
+export function seatFor(room:Room,key:string,player:string|null):Seat|null {
+  if(!player || !room.hostPlayer || room.expires<=Date.now()) return null
+  if(key===room.host && player===room.hostPlayer) return "host"
+  if(key===room.guest && player===room.guestPlayer) return "guest"
+  return null
+}
+
+export function admit(room:Room, op:string, secret:unknown, player:string) {
+  if (!player || !room.hostPlayer || !isToken(secret) || room.expires<=Date.now()) return null
   if(op==="join" && room.invite===secret) {
     delete room.invite
     room.guest=token()
+    room.guestPlayer=player
     return room.guest
   }
-  return op==="resume" && room.guest===secret ? room.guest : null
+  return op==="resume" && seatFor(room,secret,player)==="guest" ? secret : null
 }

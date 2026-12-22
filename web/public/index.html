@@ -63,8 +63,30 @@
     <button value="cancel">戻る</button>
   </form>
 </dialog>
-<dialog id="lobby">
-  <h2>通信対戦</h2>
+<dialog id="lobby" aria-labelledby="lobbyTitle">
+  <h2 id="lobbyTitle">通信対戦</h2>
+  <p id="authStatus" role="status"></p>
+  <div id="signedOut" hidden>
+    <p>対戦にはパスキーが必要です。練習はログインせずに遊べます。</p>
+    <button type="button" id="login" class="primary">パスキーでログイン</button>
+    <details id="signup">
+      <summary>初めての方は新規登録</summary>
+      <form id="register">
+        <label for="playerName">プレイヤー名</label>
+        <input id="playerName" type="text" required maxlength="24" autocomplete="nickname" placeholder="24文字まで">
+        <small>メールアドレスは不要です。登録後にパスキーでログインしてください。</small>
+        <button type="submit">パスキーを登録</button>
+      </form>
+    </details>
+  </div>
+  <details id="signedIn" hidden>
+    <summary><span id="accountName"></span>のアカウント</summary>
+    <p id="keyCount"></p>
+    <p>すべてのパスキーを失うとログインできません。予備のパスキーを別の端末などに保存できます。</p>
+    <button id="addPasskey">パスキーを追加</button>
+    <button id="logout">ログアウト</button>
+  </details>
+  <div id="online" hidden>
   <p>知人と遊ぶための検証版です。ホストの端末には両者の手札と山札順があり、ホストがページを閉じると対戦は終了します。接続情報は相手と共有されます。</p>
   <p>体験会の検証用デッキを使い、防御側から応答します。未確定の裁定では処理を保留します。</p>
   <div id="hostOptions">
@@ -79,6 +101,7 @@
     <button id="copy" class="primary">リンクをコピー</button>
   </div>
   <button id="join" class="primary" hidden>対戦に参加する</button>
+  </div>
   <p id="lobbyError" role="status"></p>
   <button id="back">戻る</button>
 </dialog>

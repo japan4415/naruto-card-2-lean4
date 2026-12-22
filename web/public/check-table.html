@@ -401,11 +401,13 @@ async function pair() {
     return type
   }
   click(h,"#connect")
+  await until(()=>!q(h,"#online").hidden,"端末内の通信検査")
   check(q(h,"#mode").value==="deal","通信対戦の初期設定は初手から")
   q(h,"#mode").value="scene"
   click(h,"#create")
   await until(()=>q(h,"#invite").value,"招待")
   const g=await open(q(h,"#invite").value)
+  await until(()=>!q(g,"#online").hidden,"招待された側の通信検査")
   check(q(g,"#lobby").open && !q(g,".hand"),"招待リンクでは練習を始めない")
   click(g,"#join")
   await until(()=>ready(g,"伏せ札を確認"),"2席の接続")

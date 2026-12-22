@@ -3,7 +3,9 @@ import {version} from "./host.js"
 export async function signal(data, signal) {
   const res=await fetch("/signal",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(data),signal})
+  if(res.status===401) throw Object.assign(Error("もう一度パスキーでログインしてください。"),{status:401})
   if(res.status===429) throw Error("接続が集中しています。1分ほど待ってから再試行してください。")
+  if(res.status===403 && data.op==="resume") throw Error("参加時のアカウントと部屋の有効期限を確認してください。")
   if(!res.ok) throw Error(res.status===403?"招待が期限切れか、すでに使用されています。":"接続情報を交換できません。")
   return res.json()
 }

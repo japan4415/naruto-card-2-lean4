@@ -1,20 +1,29 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {admit,token,parseSignal} from "../src/protocol.ts"
+import {admit,seatFor,token,parseSignal} from "../src/protocol.ts"
 
 test("one invitation, a separate guest seat and an absolute expiry",()=>{
   const invite=token()
-  const room={host:token(),invite,expires:Date.now()+60000}
-  assert.equal(admit(room,"resume",room.host),null)
-  assert.equal(admit(room,"join",room.host),null)
-  const guest=admit(room,"join",invite)
+  const room={host:token(),hostPlayer:"a",invite,expires:Date.now()+60000}
+  assert.equal(admit(room,"resume",room.host,"a"),null)
+  assert.equal(admit(room,"join",room.host,"b"),null)
+  assert.equal(admit(room,"join",invite,undefined),null)
+  assert.equal(admit({...room,hostPlayer:undefined},"join",invite,"b"),null)
+  const guest=admit(room,"join",invite,"b")
   assert.ok(guest && guest!==invite && guest!==room.host)
-  assert.equal(admit(room,"join",invite),null)
-  assert.equal(admit(room,"join",undefined),null)
-  assert.equal(admit(room,"resume",invite),null)
-  assert.equal(admit(room,"resume",guest),guest)
+  assert.equal(admit(room,"join",invite,"b"),null)
+  assert.equal(admit(room,"join",undefined,"b"),null)
+  assert.equal(admit(room,"resume",invite,"b"),null)
+  assert.equal(admit(room,"resume",guest,"a"),null)
+  assert.equal(admit(room,"resume",guest,"b"),guest)
+  assert.equal(seatFor(room,guest,"b"),"guest")
+  assert.equal(seatFor(room,guest,"a"),null)
+  assert.equal(seatFor(room,room.host,"a"),"host")
+  assert.equal(seatFor(room,room.host,"b"),null)
+  assert.equal(seatFor(room,room.host,null),null)
   room.expires=Date.now()
-  assert.equal(admit(room,"resume",guest),null)
+  assert.equal(admit(room,"resume",guest,"b"),null)
+  assert.equal(seatFor(room,room.host,"a"),null)
 })
 
 test("signaling filters roles, size, payload and transport settings",()=>{
