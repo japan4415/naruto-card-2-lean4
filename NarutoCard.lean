@@ -97,3 +97,4 @@ import NarutoCard.Game.ResolutionQueue
 import NarutoCard.Game.SupportResume
 import NarutoCard.Game.OperationCriteria
 import NarutoCard.Game.ResolutionCriteria
+import NarutoCard.Game.InputCoverage
