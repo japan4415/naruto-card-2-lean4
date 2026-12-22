@@ -77,3 +77,4 @@ import NarutoCard.Game.MainChoice
 import NarutoCard.Game.ChoiceOpponent
 import NarutoCard.Game.ChoiceProgress
 import NarutoCard.Game.ActivationCriteria
+import NarutoCard.Game.LeaderCoverage
