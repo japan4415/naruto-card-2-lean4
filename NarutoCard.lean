@@ -55,3 +55,4 @@ import NarutoCard.Game.DrawCoverage
 import NarutoCard.Game.MainCoverage
 import NarutoCard.Game.SetCoverage
 import NarutoCard.Game.PowerCoverage
+import NarutoCard.Game.DeclarationCoverage
