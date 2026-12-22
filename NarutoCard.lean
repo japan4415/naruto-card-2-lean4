@@ -106,3 +106,4 @@ import NarutoCard.Game.MainAdjudication
 import NarutoCard.Game.AutomaticAdjudication
 import NarutoCard.Game.PlayerAdjudication
 import NarutoCard.Game.ActionCompletion
+import NarutoCard.Game.ActionOutcome
