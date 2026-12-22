@@ -50,3 +50,4 @@ import NarutoCard.Effects.EXProof
 import NarutoCard.Game.Live
 import NarutoCard.Game.CompleteAction
 import NarutoCard.Game.Routing
+import NarutoCard.Game.FixedPhases
