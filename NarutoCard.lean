@@ -102,3 +102,4 @@ import NarutoCard.Game.StrategyCriteria
 import NarutoCard.Game.AnyStep
 import NarutoCard.Game.RecordCriteria
 import NarutoCard.Game.RecordFailure
+import NarutoCard.Game.MainAdjudication
