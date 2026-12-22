@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>登録カードの再生検査</title>
+<pre>検証用のデータを読み込んでいます…</pre>
+<script type="module">
+const result = document.querySelector("pre")
+const base = new URL("./engine/audit/", import.meta.url)
+const read = async name => {
+  const res = await fetch(new URL(name,base))
+  if (!res.ok) throw Error("検証用のビルドが必要です。web/README.md を参照してください。")
+  return res.json()
+}
+let engine
+try {
+  const { loader,runtime,program } = await read("app.json")
+  const { createProgram } = await import(new URL(loader,base))
+  engine = await createProgram({runtimeManifestUrl:new URL(runtime,base),programManifestUrl:new URL(program,base)})
+  const cases = await read("cases.json")
+  const numbers = new Set()
+  let frames = 0
+  for (const [number,[input,expected]] of cases) {
+    const actual = engine.call("Audit.verify",input)
+    if (actual !== expected) throw Error(number+" の再生結果が異なります")
+    frames += JSON.parse(actual).length
+    numbers.add(number)
+    result.textContent = number + "  " + numbers.size + " 番号"
+    await new Promise(resolve => setTimeout(resolve,0))
+  }
+  if (!numbers.size || cases.length !== 2*numbers.size) throw Error("検証件数")
+  result.textContent = "PASS  " + numbers.size + " 番号 / " + cases.length + " 件 / " + frames + " 局面"
+} catch (error) {
+  result.textContent = "FAIL  " + error
+} finally {
+  engine?.dispose()
+}
+</script>
+</html>
