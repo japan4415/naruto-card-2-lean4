@@ -18,6 +18,13 @@ test("one-use invitations and role-specific signaling", async t => {
   t.after(()=>app.close())
   await once(app,"listening")
   const url="http://127.0.0.1:"+app.address().port
+  const local=await fetch(url+"/auth/session",{method:"POST"})
+  assert.deepEqual(await local.json(),{local:true})
+  for (const path of ["/signal","/auth/session"]) {
+    const foreign=await fetch(url+path,{method:"POST",headers:{
+      "Content-Type":"application/json",Origin:"https://example.com"},body:'{"op":"create"}'})
+    assert.equal(foreign.status,403)
+  }
   const post=async (data,status=200)=>{
     const result=await fetch(url+"/signal",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify(data)})

@@ -80,6 +80,14 @@ export function server(iceServers=[],iceTransportPolicy="all") {
       res.end(JSON.stringify(value))
     }
     try {
+      // The standalone Node harness has no D1. Only two tabs on this machine
+      // may exercise its test signaling path, even if HOST is a LAN address.
+      if(req.url==="/signal" || req.url==="/auth/session") {
+        if(!["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress) ||
+           !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host) ||
+           (req.headers.origin && req.headers.origin!=="http://"+req.headers.host)) return reply(403)
+        if(req.url==="/auth/session" && req.method==="POST") return reply(200,{local:true})
+      }
       if(req.url==="/signal" && req.method==="POST") {
         if(req.headers["content-type"]!=="application/json" ||
            ![undefined,"same-origin"].includes(req.headers["sec-fetch-site"])) return reply(403)
