@@ -1,4 +1,5 @@
 import NarutoCard.Game.Resume
+import NarutoCard.Game.EntryShuffle
 
 namespace NarutoCard
 variable {cfg : Config} {s : GameState} {p : Seat} {q : Queue}
@@ -15,17 +16,14 @@ theorem Edit.inspect_result {b : Board} (e : Edit cfg b) (t : Turn) (q : Queue)
   | true =>
     have perm : (xs ++ [c]).Perm ((e.board p).zones .deck) := by
       rw [deck]; exact bottom_perm _ _
-    simp only [answer, deck, ↓reduceIte]
-    simp only [shuffle, Plan.need, Bind.bind,
-      Plan.bind, Pure.pure, Plan.eval]
-    split
-    · simp only [Outcome.ok.injEq, exists_eq_left']
-      refine ⟨by simp [Board.set], ?_, ?_⟩
-      · intro a
-        by_cases h : a.reply.card.owner = p <;> simp [Activation.committed, Board.set, h, Zones.put]
-      · intro who
-        by_cases h : who = p <;> simp [defeated, exhausted, Board.set, h, deck]
-    · contradiction
+    obtain ⟨f, ok⟩ := (shuffle_iff e p _).mpr perm
+    refine ⟨f, by simpa [answer, deck] using ok, ?_⟩
+    rw [(shuffle_effect ok).1]
+    refine ⟨by simp [Board.set], ?_, ?_⟩
+    · intro a
+      by_cases h : a.reply.card.owner = p <;> simp [Activation.committed, Board.set, h, Zones.put]
+    · intro who
+      by_cases h : who = p <;> simp [defeated, exhausted, Board.set, h, deck]
 
 theorem Reachable.inspect_covered_iff (reach : Reachable cfg s)
     (phase : s.control = .choose p (.inspect q)) (bottom : Bool) :
