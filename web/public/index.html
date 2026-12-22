@@ -30,11 +30,18 @@
     </svg>
   </section>
   <aside>
+    <div id="tools">
+      <button id="expand" aria-haspopup="dialog">札を拡大</button>
+    </div>
     <div id="panel"></div>
     <p id="notice" role="status"></p>
     <details id="log"><summary>対戦履歴</summary><ol></ol></details>
   </aside>
 </main>
+<dialog id="wide" aria-labelledby="wideTitle">
+  <div class="bar"><h2 id="wideTitle">札を選ぶ</h2><button id="collapse">閉じる</button></div>
+  <div id="positions"></div>
+</dialog>
 <dialog id="practice">
   <form method="dialog">
     <h2>練習を始める</h2>

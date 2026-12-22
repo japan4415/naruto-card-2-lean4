@@ -18,6 +18,7 @@ structure TableState where
   rows : Seat → Row := fun _ => List.replicate 5 none
   seq : Nat := 0
   windowStart : Option Nat := none
+  front : Seat → Row := fun _ => []
 
 def syncRow (old : Row) (cards : List CardId) (preferred : Option Nat) : Row := Id.run do
   let mut row := old.map (fun c => c.filter cards.contains)
@@ -29,14 +30,20 @@ def syncRow (old : Row) (cards : List CardId) (preferred : Option Nat) : Row := 
       row := row.set pos (some c)
   return row
 
+-- Grow with the field instead of imposing a character limit.
+def syncFront (old : Row) (cards : List CardId) : Row :=
+  syncRow (old ++ List.replicate (cards.length - old.length) none) cards none
+
 def advance (t : TableState) (g : GameState) (pos : Option Nat) : TableState :=
   let row := fun p => syncRow (t.rows p) ((g.board p).zones .support) pos
   let a := row .first
   let b := row .second
+  let fa := syncFront (t.front .first) ((g.board .first).zones .field)
+  let fb := syncFront (t.front .second) ((g.board .second).zones .field)
   let start := match g.control with
     | .window _ => some (t.windowStart.getD (t.seq + 1))
     | _ => none
-  ⟨g, (fun p => if p == .first then a else b), t.seq + 1, start⟩
+  ⟨g, (fun p => if p == .first then a else b), t.seq + 1, start, (fun p => if p == .first then fa else fb)⟩
 
 def opsText : Op → String
   | .deploy => "登場" | .stop => "攻撃を中止" | .heal n => s!"ライフ +{n}"
@@ -141,6 +148,7 @@ def sideView (t : TableState) (viewer p : Seat) : Json :=
   let r := Practice.cfg.roster p
   let own := p == viewer
   let field := fun c => card g c (fieldKey g viewer c)
+  let front := fun c => (field c).setObjVal! "position" (toJson ((t.front p).idxOf (some c)))
   let hand := if own then (s.zones .hand).zipIdx.map (fun (c,i) => card g c s!"H{i}") else []
   let row := (t.rows p).zipIdx.map fun (slot, i) =>
     match slot with
@@ -152,7 +160,7 @@ def sideView (t : TableState) (viewer p : Seat) : Json :=
   Json.mkObj [("seat", toJson (seat p)), ("life", toJson s.info.life), ("leader", field r.leader),
     ("summonRest", toJson ((s.info.status r.summon).orientation == .rested)),
     ("chakra", toJson (s.chakra.slots.map (fun c => !s.chakra.spent.contains c))),
-    ("field", toJson ((s.zones .field).map field)), ("support", toJson row),
+    ("field", toJson ((s.zones .field).map front)), ("support", toJson row),
     ("count", toJson (s.zones .hand).length), ("hand", toJson hand),
     ("revealed", toJson (s.info.reveals.head?.map Practice.number)),
     ("revealCount", toJson s.info.reveals.length), ("deck", toJson (s.zones .deck).length), ("trash", toJson (s.zones .trash).length),
