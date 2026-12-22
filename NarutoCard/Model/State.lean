@@ -71,23 +71,64 @@ def Control.ids : Control → List CardId
   | .choose _ (.twin c) => [c]
   | .choose .. | .phase _ | .won _ => []
 
+def Targets.shape (r : Reply) : Targets → Bool
+  | .none => r.targets.isEmpty && r.against.isNone
+  | .character _ => r.targets.length == 1 && r.against.isNone
+  | .rested limit => r.targets.length ≤ limit && r.against.isNone
+  | .opponentSupport => r.targets.isEmpty && r.against.isSome
+
+/-- The recorded operation list is taken from the selected card revision.
+    References keep their original incarnations while targets may move. -/
+def Activation.recorded (cfg : Config) (a : Activation) : Prop :=
+  let r := a.reply
+  ((cfg.card r.card).bind CardDef.support).any
+    (fun s => s.ops == a.ops && s.cost == r.cost.length && s.targets.shape r) = true ∧
+    r.cost.Nodup ∧ (∀ c ∈ r.cost, c ∈ (cfg.roster r.card.owner).chakra) ∧
+    a.refs.map Reference.id = r.targets ∧ r.targets.Nodup
+
+instance (cfg : Config) (a : Activation) : Decidable (a.recorded cfg) := by
+  unfold Activation.recorded
+  dsimp only
+  infer_instance
+
+def Control.activations : Control → List Activation
+  | .window w => w.pending
+  | .resolving a q => a :: q.pending
+  | .choose _ (.inspect q) => q.pending
+  | _ => []
+
 def Control.valid (cfg : Config) (t : Turn) (b : Board) (c : Control) : Bool :=
-  c.aligned t b && c.ids.all (fun id => (cfg.roster id.owner).all.contains id)
+  c.aligned t b && c.ids.all (fun id => (cfg.roster id.owner).all.contains id) &&
+    c.activations.all (fun a => decide (a.recorded cfg))
 
 def WellFormed (cfg : Config) (s : GameState) :=
   Board.OK cfg s.board ∧ s.control.valid cfg s.turn s.board = true
 
+theorem WellFormed.activation {cfg : Config} {s : GameState} {a : Activation}
+    (wf : WellFormed cfg s) (mem : a ∈ s.control.activations) :
+    a.recorded cfg :=
+  of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true _ _ |>.mp wf.2).2 a mem)
+
+theorem Activation.recorded.text {cfg : Config} {a : Activation} (h : a.recorded cfg) :
+    ∃ ability, (cfg.card a.reply.card).bind CardDef.support = some ability ∧
+      ability.ops = a.ops ∧ ability.cost = a.reply.cost.length ∧
+      ability.targets.shape a.reply = true := by
+  have text := h.1
+  cases card : (cfg.card a.reply.card).bind CardDef.support with
+  | none => simp [card] at text
+  | some d => exact ⟨d, rfl, by simpa [card, and_assoc] using text⟩
+
 theorem WellFormed.reference {cfg : Config} {s : GameState} {id : CardId}
     (wf : WellFormed cfg s) (mem : id ∈ s.control.ids) :
     id ∈ (cfg.roster id.owner).all ∧ ∃ d, cfg.card id = some d := by
-  have ids := (Bool.and_eq_true _ _ |>.mp wf.2).2
+  have ids := (Bool.and_eq_true _ _ |>.mp (Bool.and_eq_true _ _ |>.mp wf.2).1).2
   have known := List.contains_iff_mem.mp (List.all_eq_true.mp ids id mem)
   exact ⟨known, (wf.1 id.owner).1.defined known⟩
 
 theorem WellFormed.choice_nonempty {cfg : Config} {s : GameState}
     (wf : WellFormed cfg s) {p : Seat} {dest : Destination}
     (h : s.control = .choose p (.hand dest)) : (s.board p).zones .hand ≠ [] := by
-  have valid := (Bool.and_eq_true _ _ |>.mp wf.2).1
+  have valid := (Bool.and_eq_true _ _ |>.mp (Bool.and_eq_true _ _ |>.mp wf.2).1).1
   rw [h] at valid
   simp [Control.aligned] at valid
   exact valid.2
