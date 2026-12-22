@@ -81,6 +81,15 @@ private def pendingDeployment : Activation := ⟨0, reply, [], [.deploy], false�
     (edit, ⟨some { attack with stopped := true }, []⟩) .stop) fun x =>
   x.1.events.isEmpty
 
+-- Two pending activations. Only the one named by its serial is negated.
+#guard
+  let x := pendingDeployment
+  let y := { x with serial := 1, reply := { reply with card := id2 8 } }
+  let a := { x with serial := 2, reply := { reply with card := id1 8, against := some 1 } }
+  succeeds (Edit.runOp third a (edit, ⟨some attack, [y, x]⟩) .negate) fun (e, q) =>
+    e.events == [.negated 2 1] && q.attack == some attack &&
+    q.pending == [{ y with negated := true }, x]
+
 -- A support that departed before resolution must never be treated as
 -- a new illegal player input, or as a fresh card with the same number.
 #guard match (edit.resolveSupport third pendingDeployment ⟨some attack, []⟩).eval with

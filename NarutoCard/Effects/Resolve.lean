@@ -66,6 +66,14 @@ theorem stop_event (t : Turn) (e : Edit cfg b) (a : Activation) (x : Attack)
       .ok (e.note (.stopped x), ⟨some { x with stopped := true }, pending⟩) := by
   simp [runOp, live, Pure.pure, Plan.eval]
 
+theorem negate_event (t : Turn) (e : Edit cfg b) (a : Activation) (q : Queue) (id : Nat)
+    (target : a.reply.against = some id)
+    (pending : q.pending.any (fun x => x.serial == id) = true) :
+    (runOp t a (e, q) .negate).eval =
+      .ok (e.note (.negated a.serial id), { q with
+        pending := q.pending.map (fun x => if x.serial = id then { x with negated := true } else x) }) := by
+  simp [runOp, target, pending, Pure.pure, Plan.eval]
+
 def resolveOps (e : Edit cfg b) (t : Turn) (a : Activation) (tail : Queue) :
     Plan (Edit cfg b × Queue) := do
   if a.negated then
