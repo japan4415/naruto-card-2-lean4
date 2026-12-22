@@ -1,13 +1,21 @@
 import {createServer} from "node:http"
 import {randomBytes} from "node:crypto"
 import {readFile} from "node:fs/promises"
-import {resolve,sep,extname} from "node:path"
+import {resolve,relative,isAbsolute,sep,extname} from "node:path"
 import {fileURLToPath} from "node:url"
 
 const root = fileURLToPath(new URL("./public/",import.meta.url))
 const token = () => randomBytes(24).toString("base64url")
 const mime = {".wasm":"application/wasm",".js":"text/javascript",".css":"text/css",
   ".html":"text/html; charset=utf-8",".json":"application/json"}
+
+// Check only the requested path inside public, even in a hidden build directory.
+export function assetPath(base, path) {
+  const file=resolve(base,path==="/" ? "index.html" : "."+path)
+  const name=relative(base,file)
+  if(!name || isAbsolute(name) || name.split(sep).some(part=>part.startsWith("."))) return null
+  return file
+}
 
 // In-memory rendezvous only. Match data travels on the ordered RTCDataChannel.
 export function server(iceServers=[],iceTransportPolicy="all") {
@@ -83,8 +91,8 @@ export function server(iceServers=[],iceTransportPolicy="all") {
       }
       if(req.method!=="GET" && req.method!=="HEAD") return reply(405)
       const path=decodeURIComponent(req.url.split("?")[0])
-      const file=resolve(root,path==="/" ? "index.html" : "."+path)
-      if(!file.startsWith(root) || file.includes(sep+".")) return reply(404)
+      const file=assetPath(root,path)
+      if(!file) return reply(404)
       const data=await readFile(file)
       res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream"})
       res.end(data)

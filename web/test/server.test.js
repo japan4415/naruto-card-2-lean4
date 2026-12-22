@@ -1,7 +1,17 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {once} from "node:events"
-import {server} from "../server.js"
+import {resolve} from "node:path"
+import {assetPath,server} from "../server.js"
+
+test("a hidden parent is allowed, hidden assets and escaped paths are not", () => {
+  const root=resolve(".lake/package/public")
+  assert.equal(assetPath(root,"/"),resolve(root,"index.html"))
+  assert.equal(assetPath(root,"/engine/runtime.wasm"),resolve(root,"engine/runtime.wasm"))
+  for (const path of ["/../server.js","/../public-copy/app.js","/.git/config","/assets/.env"]) {
+    assert.equal(assetPath(root,path),null)
+  }
+})
 
 test("one-use invitations and role-specific signaling", async t => {
   const app=server().listen(0,"127.0.0.1")
