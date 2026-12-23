@@ -6,10 +6,11 @@ export async function signal(data, signal) {
   if(res.status===401) throw Object.assign(Error("もう一度パスキーでログインしてください。"),{status:401})
   if(res.status===409) throw Object.assign(Error(data.op==="create"?"ほかのタブで募集中のロビーがあります。" :
     data.op==="cancel"?"対戦相手が参加しました。" : "このロビーの募集は終了しました。"),{status:409})
+  if(res.status===426) throw Error("新しいバージョンがあります。ページを再読み込みしてください。")
   if(res.status===429) throw Error("接続が集中しています。1分ほど待ってから再試行してください。")
   if(res.status===403 && data.op==="cancel") return {closed:true}
   if(res.status===403 && data.op==="enter") throw Error("このロビーの募集は終了しました。")
-  if(res.status===403 && data.op==="resume") throw Error("参加時のアカウントと部屋の有効期限を確認してください。")
+  if(res.status===403 && ["resume","recover"].includes(data.op)) throw Error("参加時のアカウントと部屋の有効期限を確認してください。")
   if(!res.ok) throw Error(res.status===403?"招待の有効期限、使用状況、友人限定の設定を確認してください。":"接続情報を交換できません。")
   return res.json()
 }
@@ -19,6 +20,7 @@ export async function signal(data, signal) {
 export function link(session, host, callbacks) {
   const controller = new AbortController()
   const {room,secret,iceServers,iceTransportPolicy}=session
+  const managed=session.managed===true
   let socket, reconnect, advertising=host && session.listed
   const post=async(op,message)=>{
     if(!session.socket) return signal({room,secret,op,message},controller.signal)
@@ -27,6 +29,7 @@ export function link(session, host, callbacks) {
   }
   let pc, channel, id, timer, connected=false, disposed=false
   function closePeer() {
+    if(connected && managed && !disposed) callbacks.peer(false)
     clearTimeout(timer)
     connected=false
     const old=pc
@@ -42,8 +45,8 @@ export function link(session, host, callbacks) {
   function lost() {
     if(disposed) return
     closePeer()
-    callbacks.offline()
-    if (!host) timer=setTimeout(retry,1500)
+    if(!managed) callbacks.offline()
+    if (!host) timer=setTimeout(retry,managed?15000:1500)
   }
   async function retry() {
     if (disposed || host) return
@@ -65,18 +68,24 @@ export function link(session, host, callbacks) {
         const data=JSON.parse(event.data)
         if(!connected){
           if(data?.type!=="hello" || data.version!==version) {
+            if(managed) return lost()
             stop()
             callbacks.error("対戦形式かルール版が異なります。")
             return
           }
           clearTimeout(timer)
           connected=true
-          await callbacks.online()
+          if(managed) callbacks.peer(true)
+          else await callbacks.online()
+        } else if(managed) {
+          // The direct channel carries transient feedback only. A peer cannot
+          // advance a turn, announce a result or send a replacement board.
+          if(data?.type==="submitted") callbacks.submitted(data.seq)
         } else {
           await callbacks.message(data, value=>pc===peer && write(value))
         }
       } catch (error) {
-        if(pc===peer) {lost();callbacks.error(error.message)}
+        if(pc===peer) {lost();if(!managed) callbacks.error(error.message)}
       }
     }
   }
@@ -88,7 +97,7 @@ export function link(session, host, callbacks) {
     }
     if(host ? m.type!=="ready" : (m.type!=="offer" || m.id!==id))return
     if(host && !connected) {advertising=false;callbacks.matching?.()}
-    if(connected) callbacks.offline()
+    if(connected && !managed) callbacks.offline()
     closePeer()
     id=m.id
     const peer=new RTCPeerConnection({iceServers:session.socket?m.iceServers:iceServers,iceTransportPolicy})
@@ -141,6 +150,7 @@ export function link(session, host, callbacks) {
         pong=false
         if(ws.readyState===WebSocket.OPEN) ws.send(advertising?"waiting":"ping")
       },30000)
+      if(managed) ws.send(JSON.stringify({type:"sync"}))
       if(!host && !connected && !pc) retry()
     }
     ws.onmessage=async({data})=>{
@@ -148,6 +158,11 @@ export function link(session, host, callbacks) {
       if(data==="pong"){pong=true;return}
       try {
         const message=JSON.parse(data)
+        if(managed && ["sync","frame","result"].includes(message.type)) {
+          if(message.type==="sync") advertising=false
+          await callbacks.message(message)
+          return
+        }
         if(message.type==="listed" || message.type==="unlisted") {
           if(advertising) callbacks.published(message.type==="listed")
           return
@@ -167,10 +182,11 @@ export function link(session, host, callbacks) {
       if([4000,4001,1008].includes(event.code)) {
         stop()
         callbacks.offline()
-        callbacks.error(event.code===4001?"別の接続でこの席に復帰しました。":"接続期限が切れました。新しい部屋を作成してください。")
+        callbacks.error(event.code===4001?"別のタブでこの席に復帰しました。":"接続が終了しました。ロビーで対戦状況を確認してください。",true)
         return
       }
-      if(!connected) callbacks.error("接続情報を再取得しています。")
+      if(managed) callbacks.offline()
+      if(!managed && !connected) callbacks.error("接続情報を再取得しています。")
       reconnect=setTimeout(connectSocket,2500)
     }
   }
@@ -186,5 +202,17 @@ export function link(session, host, callbacks) {
     listen()
     if(!host)retry()
   }
-  return {write,stop}
+  function submit(message) {
+    if(!managed) return write(message)
+    if(socket?.readyState!==WebSocket.OPEN) return false
+    try {
+      if(message.type==="resync") socket.send(JSON.stringify({type:"sync"}))
+      else {
+        socket.send(JSON.stringify(message))
+        if(connected && !["keep","redraw"].includes(message.action?.kind)) write({type:"submitted",seq:message.baseSeq})
+      }
+      return true
+    } catch {return false}
+  }
+  return {write:submit,stop}
 }

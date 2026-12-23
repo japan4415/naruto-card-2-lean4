@@ -97,8 +97,10 @@ export default {
     if(!isToken(id)) return reject(403)
     const listed=body.op==="create" && body.listing!==undefined
     const managed=body.managed===true
+    // Keep in-flight browser-hosted games compatible, but never start a new one.
+    if(body.op==="create" && !managed) return reject(426)
     let friendsOnly=false,hostSeat:0|1=0,starter:0|1=0
-    if(listed || (managed && body.op==="create")) {
+    if(body.op==="create") {
       const game=settings(listed?body.listing:body.game)
       if(!game) return reject(400)
       hostSeat=game.hostSeat

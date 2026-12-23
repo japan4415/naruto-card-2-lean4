@@ -43,7 +43,8 @@ try {
   assert.deepEqual((await post("/auth/session")).data,{name:"練習者",count:1})
   const session=(await page.context().cookies()).find(c=>c.name==="__Host-kagefusha")
   assert.ok(session?.httpOnly && session.secure && session.sameSite==="Lax")
-  const create=await post("/signal",{op:"create"})
+  assert.equal((await post("/signal",{op:"create"})).status,426)
+  const create=await post("/signal",{op:"create",managed:true,game:{mode:"deal",hostSeat:0,starter:0}})
   assert.equal(create.status,200)
   const {room,secret}=create.data
   const upgrade=()=>page.evaluate(({room,secret})=>new Promise(resolve=>{
