@@ -96,13 +96,14 @@ export class Match {
   constructor(runtime, send, idleMs=0, now=()=>Date.now()) {
     this.idleMs=idleMs
     this.now=now
+    this.shuffle=order
     this.runtime = runtime
     this.send = send
   }
 
   async open(mode, starter = 0) {
     this.opening = mode === "deal"
-    this.setup = {starter, first:{initial:order()}, second:{initial:order()}}
+    this.setup = {starter, first:{initial:this.shuffle()}, second:{initial:this.shuffle()}}
     const cmd = this.opening ? JSON.stringify(this.setup) : mode === "scene" ? "scene" : "open"
     const initial = await this.runtime.call(cmd)
     if (initial.error) throw Error(initial.message)
@@ -190,7 +191,7 @@ export class Match {
     return result
   }
 
-  // The host measures time at the same boundary that validates actions.
+  // The match owner measures time at the same boundary that validates actions.
   // Pings, UI selections, reconnects and rejected requests do not buy time.
   expire() {
     if(this.processing || this.deadline==null || this.now()<this.deadline) return
@@ -221,7 +222,7 @@ export class Match {
     if (this.opening) {
       if (!["keep","redraw"].includes(action.kind) || this.decisions[seat] !== null) return failure("input")
       this.decisions[seat] = action.kind
-      if (action.kind === "redraw") this.setup[seat ? "second" : "first"].redraw = order()
+      if (action.kind === "redraw") this.setup[seat ? "second" : "first"].redraw = this.shuffle()
       if (this.decisions.includes(null)) {
         this.notify(seat)
         return {ok:true}

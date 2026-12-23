@@ -10,6 +10,7 @@
     "deploy": "cf deploy --prebuilt",
     "test:passkey": "node checks/passkey.mjs",
     "test:online": "node checks/online.mjs",
+    "pretest": "npm run prepare-assets",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
