@@ -44,6 +44,16 @@ export function seatFor(room:Room,key:string,player:string|null):Seat|null {
   return null
 }
 
+// A fresh passkey session can reclaim only its own already-seated role.
+// Rotate its capability so an abandoned tab cannot later replace this one.
+export function reclaim(room:Room,player:string) {
+  if(!room.managed || !room.guest || !player || room.expires<=Date.now()) return null
+  const role=player===room.hostPlayer?"host":player===room.guestPlayer?"guest":null
+  if(!role) return null
+  room[role]=token()
+  return role
+}
+
 export function admit(room:Room, op:string, secret:unknown, player:string) {
   if (!player || !room.hostPlayer || room.expires<=Date.now()) return null
   const invited=op==="join" && isToken(secret) && room.invite===secret
