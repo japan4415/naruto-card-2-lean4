@@ -124,54 +124,62 @@ export class SignalingRoom extends DurableObject<Env> {
 
   async fetch(request:Request) {
     if(request.method==="POST") {
-      const {op,secret,player,listed,friendsOnly,allowed,n,step,hostSeat,consent,managed,starter}=await request.json<RoomCommand>()
-      // Parse the complete request before opening the storage read/write sequence.
-      const current=await this.ctx.storage.get<Room>("room")
-      const room=new URL(request.url).pathname.slice(1)
-      if(op==="create" && !current) {
-        const r:Room={host:token(),hostPlayer:player,invite:token(),expires:Date.now()+lifetime}
-        if(managed) {r.managed={id:room,starter};r.hostSeat=hostSeat}
-        if(listed) r.listing=room
-        if(friendsOnly) r.friendsOnly=true
-        if(listed && consent) {
-          r.audience=friendsOnly?"friends":"public"
-          r.hostSeat=hostSeat
-        }
-        await this.ctx.storage.put("room",r)
-        await this.ctx.storage.setAlarm(r.expires)
-        return json({room,secret:r.host,invite:r.invite,socket:true,listed,managed})
-      }
-      if(!current) return reject(403)
-      if(op==="record") {
-        if(current.managed || seatFor(current,secret,player)!=="host") return reject(403)
-        return append(this.env.DB,room,current,n,step)
-      }
-      if(op==="cancel") {
-        if(seatFor(current,secret,player)!=="host") return reject(403)
-        if(current.guest) return reject(409)
-        await this.ctx.storage.delete("room")
-        await this.ctx.storage.deleteAlarm()
-        for(const ws of this.ctx.getWebSockets()) ws.close(4000,"Cancelled")
-        if(current.listing) await unlist(this.env.DB,room)
-        return json({ok:true})
-      }
-      if(current.friendsOnly && (op==="join" || op==="enter") && !allowed) return reject(403)
-      if(op==="enter" && !this.peer("guest")) return reject(409)
-      if(current.managed && (!managed || player===current.hostPlayer)) return reject(403)
-      const listing=current.listing
-      const key=admit(current,op,secret,player)
-      if(!key) return reject(op==="enter"?409:403)
-      if(op!=="resume") {
-        if(!consent) delete current.audience
-        // Public and invitation joins consume the same seat before external I/O.
-        await this.ctx.storage.transaction(async tx=>{
-          await tx.put("room",current)
-          if(current.managed) await tx.setAlarm(Date.now()+1000)
-        })
-        if(listing) this.ctx.waitUntil(unlist(this.env.DB,listing))
-      }
-      return json({room,secret:key,socket:true,managed:!!current.managed})
+      const command=await request.json<RoomCommand>()
+      const id=new URL(request.url).pathname.slice(1)
+      return this.ctx.blockConcurrencyWhile(()=>this.command(id,command))
     }
+    return this.upgrade(request)
+  }
+
+  private async command(room:string,command:RoomCommand) {
+    const {op,secret,player,listed,friendsOnly,allowed,n,step,hostSeat,consent,managed,starter}=command
+    const current=await this.ctx.storage.get<Room>("room")
+    if(op==="create" && !current) {
+      const r:Room={host:token(),hostPlayer:player,invite:token(),expires:Date.now()+lifetime}
+      if(managed) {r.managed={id:room,starter};r.hostSeat=hostSeat}
+      if(listed) r.listing=room
+      if(friendsOnly) r.friendsOnly=true
+      if(listed && consent) {
+        r.audience=friendsOnly?"friends":"public"
+        r.hostSeat=hostSeat
+      }
+      await this.ctx.storage.put("room",r)
+      await this.ctx.storage.setAlarm(r.expires)
+      return json({room,secret:r.host,invite:r.invite,socket:true,listed,managed})
+    }
+    if(!current) return reject(403)
+    if(op==="record") {
+      if(current.managed || seatFor(current,secret,player)!=="host") return reject(403)
+      return append(this.env.DB,room,current,n,step)
+    }
+    if(op==="cancel") {
+      if(seatFor(current,secret,player)!=="host") return reject(403)
+      if(current.guest) return reject(409)
+      await this.ctx.storage.delete("room")
+      await this.ctx.storage.deleteAlarm()
+      for(const ws of this.ctx.getWebSockets()) ws.close(4000,"Cancelled")
+      if(current.listing) await unlist(this.env.DB,room)
+      return json({ok:true})
+    }
+    if(current.friendsOnly && (op==="join" || op==="enter") && !allowed) return reject(403)
+    if(op==="enter" && !this.peer("guest")) return reject(409)
+    if(current.managed && (!managed || player===current.hostPlayer)) return reject(403)
+    const listing=current.listing
+    const key=admit(current,op,secret,player)
+    if(!key) return reject(op==="enter"?409:403)
+    if(op!=="resume") {
+      if(!consent) delete current.audience
+      // Public and invitation joins consume the same seat before external I/O.
+      await this.ctx.storage.transaction(async tx=>{
+        await tx.put("room",current)
+        if(current.managed) await tx.setAlarm(Date.now()+1000)
+      })
+      if(listing) this.ctx.waitUntil(unlist(this.env.DB,listing))
+    }
+    return json({room,secret:key,socket:true,managed:!!current.managed})
+  }
+
+  private async upgrade(request:Request) {
     const current=await this.ctx.storage.get<Room>("room")
     if(!current || current.expires<=Date.now()) return reject(403)
     // Authenticate before upgrading. Never put the seat secret into a URL.
