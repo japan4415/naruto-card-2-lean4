@@ -101,8 +101,8 @@ function sheet(side, enemy, state, images) {
     field.children[position].append(face(card,images))
   }
   field.setAttribute("role","group")
-  field.setAttribute("aria-label",(enemy?"相手":"自分")+"のキャラクターエリア")
-  if (!enemy) field.dataset.zone = "field"
+  field.setAttribute("aria-label",(state.readOnly?(enemy?"青":"紅"):(enemy?"相手":"自分"))+"のキャラクターエリア")
+  if (!enemy && !state.readOnly) field.dataset.zone = "field"
   const zone = (col,row,item) => place(col,row,div("space",item))
   const label = (name,n) => div("zone",name,...(n == null ? [] : [el("small","",n)]))
   zone(6,1,label("メイン"))
@@ -130,9 +130,10 @@ function sheet(side, enemy, state, images) {
       }
     } else if (slot.up) item = face(slot.face,images)
     else {
-      item = el(enemy ? "div":"button","card back",symbol("mark",""))
-      if (!enemy) item.dataset.key = slot.face.key
-      item.setAttribute("aria-label","伏せ札 "+(i+1)+(enemy ? "" : " "+slot.face.number))
+      const hidden=enemy || state.readOnly
+      item = el(hidden ? "div":"button","card back",symbol("mark",""))
+      if (!hidden) item.dataset.key = slot.face.key
+      item.setAttribute("aria-label","伏せ札 "+(i+1)+(hidden ? "" : " "+slot.face.number))
     }
     if (!slot && !enemy) {
       item.dataset.empty=i
@@ -143,10 +144,11 @@ function sheet(side, enemy, state, images) {
     }
     zone(i,2,item)
     const up = side.chakra[i]
-    const c = el(!enemy && up ? "button":"div",up ? "card energy" : "card back")
+    const payable=!enemy && up && !state.readOnly
+    const c = el(payable ? "button":"div",up ? "card energy" : "card back")
     if (!up) c.append(symbol("","済"))
     c.setAttribute("aria-label","チャクラ "+(i+1)+(up ? " 表":" 支払い済み"))
-    if (!enemy && up) c.dataset.pay = i
+    if (payable) c.dataset.pay = i
     zone(i,3,c)
   })
   return grid
@@ -169,6 +171,19 @@ function hand(list,images) {
     row.append(node)
   })
   return row
+}
+
+export function publicBoard(board,v) {
+  const images=collectImages(board),state={readOnly:true}
+  const who=v.actor===0?"紅":"青"
+  const info=who+"の手番"+(v.phase==="window" && v.player!=null?"　／　"+(v.player?"青":"紅")+"の応答":"")
+  board.replaceChildren(seat(v,v.other,"青"),sheet(v.other,true,state,images),
+    div("divider",info),sheet(v.self,false,state,images),seat(v,v.self,"紅"))
+  if(v.attack) {
+    const faces=new Map([...board.querySelectorAll("[data-key]")].map(b=>[b.dataset.key,b]))
+    faces.get(v.attack[0])?.classList.add("attacking")
+    faces.get(v.attack[1])?.classList.add("target")
+  }
 }
 
 export function draw(v,state) {

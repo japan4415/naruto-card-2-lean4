@@ -1,5 +1,6 @@
 import {signal} from "./rtc.js"
-import {publicStep,resultText,actions} from "./snapshot.js"
+import {caption,replay} from "./viewer.js"
+import {publicStep,resultText} from "./snapshot.js"
 
 const $=s=>document.querySelector(s)
 let database, tail=Promise.resolve()
@@ -67,10 +68,6 @@ export function record(room,session) {
   }
 }
 
-export const caption=s=>"ターン "+s.view.turn+"　"+(resultText(s) ||
-  (s.by==null?"":s.by?"青　":"紅　")+actions[s.action]+
-  (s.action==="auto"?"　"+({draw:"ドロー",refresh:"リフレッシュ",main:"メイン",combat:"戦闘",window:"カットイン"}[s.view.phase] || "進行"):""))
-
 async function read(game,abort) {
   if(game.local) return localRead(await localDB(),game.room)
   const steps=[]
@@ -109,6 +106,11 @@ export function archives() {
       try {
         const steps=await read(game,abort)
         if(abort.aborted) return
+        const play=document.createElement("button")
+        play.className="primary"
+        play.textContent="リプレイを見る"
+        play.onclick=()=>replay(title.textContent,steps)
+        details.insertBefore(play,log)
         log.replaceChildren(...steps.map((s,i)=>{
           const li=document.createElement("li")
           li.textContent=(s.n!==(steps[i-1]?.n ?? -1)+1?"一部未保存　":"")+caption(s)

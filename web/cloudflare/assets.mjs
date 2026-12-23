@@ -15,7 +15,7 @@ async function add(name) {
 }
 
 // Only the current Lean runtime and program, never old builds, audit traces or test pages.
-for(const file of ["index.html","table.css","app.js","account.js","matching.js","friends.js","snapshot.js","records.js","host.js","guide.js","draw.js",
+for(const file of ["index.html","table.css","app.js","account.js","matching.js","friends.js","snapshot.js","viewer.js","records.js","host.js","guide.js","draw.js",
   "card-images.js","feedback.js","rtc.js","worker.js"]) await add(file)
 const config=JSON.parse(await add("engine/app.json"))
 for (const key of ["runtime","program"]) {

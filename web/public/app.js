@@ -428,7 +428,7 @@ function inspectCard(e) {
   }
   const card=e.target.closest(".card:not(.back,.ghost),.wideRow button")
   const image=card?.querySelector("img.cardImage:not([hidden])")
-  if (!image?.naturalWidth || !frame || zoom.open || drag?.ghost) return
+  if (!image?.naturalWidth || (!frame && !$("#viewer").open) || zoom.open || drag?.ghost) return
   e.preventDefault()
   release()
   imageSlot=document.createElement("span")
@@ -438,7 +438,8 @@ function inspectCard(e) {
   zoom.append(image)
   zoom.showModal()
 }
-for (const region of [table,$("#positions")]) {
+$("#publicBoard").onclick=inspectCard
+for (const region of [table,$("#positions"),$("#publicBoard")]) {
   region.oncontextmenu=inspectCard
   region.addEventListener("keydown",e=>{
     if (e.shiftKey && e.key==="F10") inspectCard(e)
