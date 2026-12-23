@@ -225,6 +225,42 @@ async function authority() {
   console.log("PASS server Lean, guest play, passkey seat recovery and token rotation")
 }
 
+async function elapsed() {
+  const page=await browser.newPage({viewport:{width:320,height:760}})
+  const now=new Date("2026-12-23T10:00:00Z")
+  await page.clock.install({time:now})
+  await page.clock.pauseAt(new Date(now.getTime()+1000))
+  // Exercise the minute/hour boundaries and pre-migration matches without
+  // leaving a real match running for an hour.
+  await page.route("**/auth/session",route=>route.fulfill({json:{name:"検査用",count:1}}))
+  let polls=0
+  await page.route("**/signal",route=>{
+    if(route.request().postDataJSON().op!=="active") return route.fulfill({json:[]})
+    const offset=polls++*10000
+    const json=[59000+offset,3599000+offset,null].map((elapsedMs,i)=>({
+      room:String(i),seat:i%2,updated:now.getTime(),elapsedMs,name:["山田","長".repeat(24),"旧対戦"][i]
+    }))
+    return route.fulfill({json})
+  })
+  await page.goto(origin)
+  const labels=page.locator("#currentGames .elapsed")
+  await labels.first().waitFor()
+  const first=page.locator("#currentGames button").first()
+  await first.focus()
+  assert.deepEqual(await labels.allTextContents(),["経過 00:59","経過 59:59","経過 —"])
+  await page.clock.runFor(1000)
+  assert.deepEqual(await labels.allTextContents(),["経過 01:00","経過 1:00:00","経過 —"])
+  assert.ok(await page.locator("#lobby").evaluate(e=>e.scrollWidth<=e.clientWidth))
+  assert.equal(polls,1)
+  const button=await first.elementHandle()
+  await page.clock.runFor(9000)
+  await page.locator("#refresh:enabled").waitFor()
+  assert.equal(polls,2)
+  assert.ok(await button.evaluate(el=>document.activeElement===el))
+  assert.deepEqual(await labels.allTextContents(),["経過 01:09","経過 1:00:09","経過 —"])
+  console.log("PASS elapsed time, old matches, mobile width, poll count and keyboard focus")
+}
+
 async function recovery() {
   const host=await player(origin,"復帰の検査",false)
   await host.selectOption("#visibility","private")
@@ -254,6 +290,12 @@ async function recovery() {
   assert.match(await entry.innerText(),/待機の検査.*青の席/s)
   assert.ok(await restored.locator("#lobby").evaluate(e=>e.scrollWidth<=e.clientWidth))
   await entry.focus()
+  const elapsed=entry.locator(".elapsed")
+  const first=await elapsed.textContent()
+  assert.match(first,/^経過 \d{2}:\d{2}$/)
+  await restored.waitForFunction(old=>document.querySelector("#currentGames .elapsed")?.textContent!==old,first)
+  assert.ok(await elapsed.textContent()>first)
+  assert.ok(await entry.evaluate(el=>document.activeElement===el))
   await restored.keyboard.press("Enter")
   await restored.waitForSelector("#table:not(.opening) .hand")
   assert.equal(await restored.textContent("#status"),"通信 ・ ホスト")
@@ -433,6 +475,7 @@ async function online() {
 
 try {
   if(process.argv.includes("--authority")) await authority()
+  else if(process.argv.includes("--elapsed")) await elapsed()
   else if(process.argv.includes("--recovery")) await recovery()
   else if(process.argv.includes("--lifecycle")) await lifecycle()
   else if(process.argv.includes("--watch")) await watch()
