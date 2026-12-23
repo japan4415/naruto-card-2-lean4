@@ -135,6 +135,9 @@ export function matching(enter,expired,recover) {
     $("#join").textContent=view==="resume"?"対戦に復帰する":"対戦に参加する"
     $("#exitRoom").hidden=view!=="active"
     $("#matchInfo").hidden=view==="wait"
+    $("#matchInfo").textContent=signedIn ?
+      "操作は1回3分です。退席中も時間は進みます。同じアカウントでロビーから復帰できます。公開盤面を対戦ログに保存します。接続情報は相手と共有されます。" :
+      "端末内検査ではホストが両者の手札と山札を管理します。ホストのタブを閉じると対戦は終了します。"
     $("#back").textContent=view==="wait"?"待機したまま閉じる":"戻る"
     $("#lobbyTitle").textContent=view==="find"?"対戦ロビー":view==="wait"?"対戦ロビー":"通信対戦"
     if(view==="find") {
