@@ -1,4 +1,5 @@
 import { signal, link } from "./rtc.js"
+import { record,archives } from "./records.js"
 import { accounts } from "./account.js"
 import { matching, preferences } from "./matching.js"
 import { engine, Match, delivery } from "./host.js"
@@ -284,6 +285,7 @@ async function start(mode="deal") {
   local=true
   status("読み込み中")
   const game=new Match(engine(),localFrame)
+  game.record=record(game.id,null)
   match=game
   try {
     await game.open(mode)
@@ -580,6 +582,7 @@ $("#practice").onclose=()=>{
 }
 const lobby=$("#lobby")
 const locationHash=()=>new URLSearchParams(location.hash.slice(1))
+const showArchives=archives()
 const directory=matching(room=>initiate(false,room),()=>showLobby())
 const refreshAccount=accounts(()=>{
   if(local) return
@@ -589,8 +592,7 @@ const refreshAccount=accounts(()=>{
     sessionStorage.removeItem("pending:"+room)
   }
   $("#invite").value=""
-  clearInvite()
-  start()
+  backToDirectory()
 },renderLobby)
 function clearInvite() {
   history.replaceState(null,"",location.pathname)
@@ -601,6 +603,7 @@ function renderLobby() {
   const params=locationHash()
   const view=directory.waiting?"wait":!local?"active":params.has("join")?"invite":params.has("room")?"resume":"find"
   directory.screen(view)
+  showArchives(local && view==="find")
   if(local && !frame) $("#back").textContent="練習を始める"
   $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
 }
@@ -662,6 +665,7 @@ async function connect(host,openRoom) {
     if(seat===hostSeat) receive(f)
     else if(connected) wire.write(f)
   },180000) : null
+  if(game && session.socket) game.record=record(session.room,session)
   match=game
   clockTimer=setInterval(()=>{game?.expire();tick()},500)
   let initializing

@@ -79,6 +79,10 @@ async function scopes(host,guest) {
   await guest.click("#refresh")
   await guest.click("button[data-room='"+room+"']")
   for(const p of [guest,host]) await p.waitForSelector("#table.opening .hand")
+  await host.getByText("このまま",{exact:true}).click()
+  await guest.getByText("このまま",{exact:true}).click()
+  await host.waitForSelector("#table:not(.opening) .hand")
+  assert.deepEqual((await post(other,{op:"history",room})).result,[])
   console.log("PASS friends-only listing, invitation and direct admission")
 }
 
@@ -148,6 +152,17 @@ async function online() {
     await page.click("#exitRoom")
     await page.waitForSelector("#finder")
   }
+  for(const p of [host,guest]) {
+    await p.click("#archives > summary")
+    await p.locator("#records summary").filter({hasText:"サレンダー"}).first().click()
+    await p.locator("#records li").first().waitFor()
+    assert.ok(await p.locator("#records li").count()>=4)
+    await p.click("#archives > summary")
+  }
+  const steps=(await post(guest,{op:"history",room:privateRoom})).result
+  assert.equal(steps.at(-1).winner,0)
+  assert.equal(steps[0].view.self.count,5)
+  assert.doesNotMatch(JSON.stringify(steps),/"(hand|hints|choice|setup|secret)":/)
   await host.selectOption("#visibility","public")
   await host.selectOption("#hostSeat","1")
   const create=async()=>{

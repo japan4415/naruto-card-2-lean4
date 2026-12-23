@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers"
 import { admit, isToken, parseSignal, seatFor, settings, token, type Room, type Seat } from "./protocol.ts"
 import { account, auth, json, production } from "./auth.ts"
+import { append, history } from "./records.ts"
 import { friends } from "./friends.ts"
 import { available, listings, presence, reserve, unlist } from "./lobbies.ts"
 
@@ -54,16 +55,27 @@ export default {
       headers.set("X-Table-Session",user.digest)
       return env.ROOMS.getByName(room).fetch(request.url,{headers})
     }
-    if (url.pathname!=="/signal" || request.method!=="POST") return reject(405)
+    const recording=url.pathname==="/signal/record"
+    if ((!recording && url.pathname!=="/signal") || request.method!=="POST") return reject(405)
     if (request.headers.get("Content-Type")!=="application/json") return reject(415)
     const size=Number(request.headers.get("Content-Length"))
-    if(!Number.isInteger(size) || size<1 || size>1024) return reject(413)
-    const body=await request.json<{op?:string,room?:string,secret?:string,listing?:unknown,action?:unknown,code?:unknown}>().catch(()=>null)
+    if(!Number.isInteger(size) || size<1 || size>(recording?49152:1024)) return reject(413)
+    const body=await request.json<{op?:string,room?:string,secret?:string,listing?:unknown,action?:unknown,code?:unknown,n?:number,step?:unknown}>().catch(()=>null)
     // Browsers polling the list must not consume the join/reconnect allowance.
-    const bucket=body?.op==="list"?"list:"+ip:ip
-    if(!(await env.ROOM_LIMIT.limit({key:bucket})).success) return reject(429)
+    const bucket=body?.op==="list"?"list:"+ip:body?.op==="history"?"history:"+ip:ip
+    if(!(await (recording || body?.op==="history"?env.RECORD_LIMIT:env.ROOM_LIMIT).limit({key:bucket})).success) return reject(429)
     const user=await account(env.DB,request)
     if(!user) return reject(401)
+    if(recording) {
+      if(!isToken(body?.room) || !isToken(body?.secret) || body?.op!=="record") return reject(400)
+      return env.ROOMS.getByName(body.room).fetch("https://room.internal/"+body.room,{
+        method:"POST",body:JSON.stringify({op:"record",player:user.id,secret:body.secret,n:body.n,step:body.step})
+      })
+    }
+    if(body?.op==="history") {
+      if(body.room!==undefined && !isToken(body.room)) return reject(400)
+      return history(env.DB,user.id,body.room,body.n)
+    }
     if(body?.op==="friends") return friends(env.DB,user.id,body)
     if(body?.op==="list") return json(await listings(env.DB,user.id))
     if(!body?.op || !["create","join","resume","enter","cancel"].includes(body.op)) return reject(400)
@@ -93,7 +105,7 @@ export class SignalingRoom extends DurableObject<Env> {
 
   async fetch(request:Request) {
     if(request.method==="POST") {
-      const {op,secret,player,listed,friendsOnly,allowed}=await request.json<{op:string,secret:string,player:string,listed:boolean,friendsOnly:boolean,allowed:boolean}>()
+      const {op,secret,player,listed,friendsOnly,allowed,n,step}=await request.json<{op:string,secret:string,player:string,listed:boolean,friendsOnly:boolean,allowed:boolean,n:number,step:unknown}>()
       // Parse the complete request before opening the storage read/write sequence.
       const current=await this.ctx.storage.get<Room>("room")
       const room=new URL(request.url).pathname.slice(1)
@@ -106,6 +118,10 @@ export class SignalingRoom extends DurableObject<Env> {
         return json({room,secret:r.host,invite:r.invite,socket:true,listed})
       }
       if(!current) return reject(403)
+      if(op==="record") {
+        if(seatFor(current,secret,player)!=="host") return reject(403)
+        return append(this.env.DB,room,current,n,step)
+      }
       if(op==="cancel") {
         if(seatFor(current,secret,player)!=="host") return reject(403)
         if(current.guest) return reject(409)

@@ -5,6 +5,7 @@
 		"module": "preserve",
 		"moduleResolution": "bundler",
 		"types": [],
+		"allowJs": true,
 		"strict": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,

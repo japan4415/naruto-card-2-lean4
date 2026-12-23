@@ -288,6 +288,10 @@ dialog {width:min(410px,92vw);padding:24px;border:1px solid #707387;border-radiu
 .person {display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff30}
 .person strong {flex:1;overflow-wrap:anywhere}
 .person small {display:block;color:var(--muted)}
+#records {max-height:40dvh;overflow:auto}
+#records details {border-top:1px solid #ffffff30}
+#records li {font-size:.9rem}
+#saveStatus:not(:empty) {color:#ffbf72;margin-top:8px}
 #people {max-height:35dvh;overflow:auto}
 #lobby #register {gap:6px}
 #lobby #register label {margin-top:4px}
