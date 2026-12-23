@@ -63,6 +63,25 @@ async function friends(then) {
   console.log("PASS friend request, reverse duplicate, acceptance, removal and mobile layout")
 }
 
+async function scopes(host,guest) {
+  const other=await player(origin,"別の人",false)
+  await host.click("#friends summary")
+  await host.selectOption("#visibility","friends")
+  await host.click("#create")
+  await host.getByText("友人に公開中",{exact:true}).waitFor()
+  const [room,secret]=new URL(await host.inputValue("#invite")).hash.slice(6).split(".")
+  const listed=async p=>(await post(p,{op:"list"})).result.find(r=>r.room===room)
+  assert.equal(await listed(other),undefined)
+  assert.equal((await listed(guest)).visibility,"friends")
+  assert.equal((await post(other,{op:"enter",room})).status,409)
+  assert.equal((await post(other,{op:"join",room,secret})).status,403)
+  await guest.click("#friends summary")
+  await guest.click("#refresh")
+  await guest.click("button[data-room='"+room+"']")
+  for(const p of [guest,host]) await p.waitForSelector("#table.opening .hand")
+  console.log("PASS friends-only listing, invitation and direct admission")
+}
+
 async function lifecycle() {
   const host=await player(origin,"募集の検査",false)
   const guest=await player(origin,"参加の検査",false)
@@ -140,7 +159,7 @@ async function online() {
   assert.equal((await post(guest,{op:"join",...cancelled})).status,403)
   const open=await create()
   const row=(await post(guest,{op:"list"})).result.find(r=>r.room===open.room)
-  assert.deepEqual(Object.keys(row).sort(),["hostSeat","mode","name","room","starter"])
+  assert.deepEqual(Object.keys(row).sort(),["hostSeat","mode","name","room","starter","visibility"])
   assert.equal(row.name,"先攻の検査")
   assert.equal((await post(host,{op:"enter",room:open.room})).status,409)
   await host.click("#back")
@@ -166,6 +185,7 @@ async function online() {
 
 try {
   if(process.argv.includes("--lifecycle")) await lifecycle()
+  else if(process.argv.includes("--scopes")) await friends(scopes)
   else if(process.argv.includes("--friends")) await friends()
   else await online()
 } finally {
