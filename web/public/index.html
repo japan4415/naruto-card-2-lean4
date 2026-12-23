@@ -86,6 +86,21 @@
     <button id="logout">ログアウト</button>
   </details>
   <div id="online" hidden>
+    <details id="friends" hidden>
+      <summary>友人と申請</summary>
+      <label for="friendCode">あなたの友人コード</label>
+      <div class="copyLine"><input id="friendCode" readonly><button id="copyCode">コピー</button></div>
+      <form id="friendForm">
+        <label for="theirCode">相手の友人コード</label>
+        <div class="copyLine">
+          <input id="theirCode" required pattern="[a-fA-F0-9]{12}" maxlength="12" placeholder="12桁の英数字" autocomplete="off" spellcheck="false">
+          <button>申請する</button>
+        </div>
+      </form>
+      <div class="listHeading"><h3>友人一覧</h3><button id="refreshFriends">更新</button></div>
+      <div id="people"></div>
+      <p id="friendStatus" role="status"></p>
+    </details>
     <div id="finder" hidden>
       <section id="browse" aria-labelledby="browseTitle">
         <div class="listHeading">

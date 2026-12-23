@@ -26,7 +26,7 @@ async function player(url,name,guest) {
   await page.waitForSelector("#online")
   assert.equal(await page.textContent("#accountName"),name)
   assert.ok(await page.locator("#lobby").evaluate(e=>e.scrollWidth<=e.clientWidth))
-  if(guest) assert.equal(page.url(),url)
+  if(guest) assert.equal(page.url(),new URL(url).href)
   return page
 }
 
@@ -34,6 +34,33 @@ const post=(p,data)=>p.evaluate(async body=>{
   const res=await fetch("/signal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
   return {status:res.status,result:await res.json()}
 },data)
+
+async function friends(then) {
+  const host=await player(origin,"申請者",false)
+  const guest=await player(origin,"受取人",true)
+  const request=(page,action,code)=>post(page,{op:"friends",action,code}).then(r=>r.result)
+  for(const p of [host,guest]) {
+    await p.click("#friends summary")
+    await p.waitForFunction(()=>!!document.querySelector("#friendCode").value)
+  }
+  const a=await host.inputValue("#friendCode"), b=await guest.inputValue("#friendCode")
+  assert.match(a,/^[a-f0-9]{12}$/)
+  assert.equal((await request(host,"request",a)).changed,false)
+  await host.fill("#theirCode",b.toUpperCase())
+  await host.click("#friendForm button")
+  await host.getByText("申請を送りました。").waitFor()
+  assert.equal((await request(host,"accept",b)).changed,false)
+  assert.equal((await request(guest,"request",a)).changed,false)
+  await guest.click("#refreshFriends")
+  await guest.getByText("承認",{exact:true}).click()
+  await guest.getByText("友人になりました。").waitFor()
+  assert.deepEqual((await request(host,"list")).people,[{name:"受取人",state:"friend",code:b}])
+  assert.ok(await guest.locator("#lobby").evaluate(e=>e.scrollWidth<=e.clientWidth))
+  if(then) await then(host,guest)
+  assert.equal((await request(guest,"remove",a)).changed,true)
+  assert.deepEqual((await request(host,"list")).people,[])
+  console.log("PASS friend request, reverse duplicate, acceptance, removal and mobile layout")
+}
 
 async function lifecycle() {
   const host=await player(origin,"募集の検査",false)
@@ -138,6 +165,7 @@ async function online() {
 
 try {
   if(process.argv.includes("--lifecycle")) await lifecycle()
+  else if(process.argv.includes("--friends")) await friends()
   else await online()
 } finally {
   await browser.close()

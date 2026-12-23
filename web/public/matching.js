@@ -1,3 +1,4 @@
+import {friends} from "./friends.js"
 import {signal} from "./rtc.js"
 
 const $=s=>document.querySelector(s)
@@ -84,7 +85,9 @@ export function matching(enter,expired) {
   document.addEventListener("visibilitychange",()=>document.hidden ? stop() : refresh())
   lobby.addEventListener("close",stop)
 
+  const showFriends=friends(refresh,expired)
   function screen(view) {
+    showFriends(view==="find" && !$("#signedIn").hidden)
     stop()
     previous=null
     rooms.replaceChildren()

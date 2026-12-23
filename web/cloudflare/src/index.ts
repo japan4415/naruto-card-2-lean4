@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers"
 import { admit, isToken, parseSignal, seatFor, settings, token, type Room, type Seat } from "./protocol.ts"
 import { account, auth, json, production } from "./auth.ts"
+import { friends } from "./friends.ts"
 import { available, listings, presence, reserve, unlist } from "./lobbies.ts"
 
 const reject=(status:number)=>json(null,status)
@@ -57,12 +58,13 @@ export default {
     if (request.headers.get("Content-Type")!=="application/json") return reject(415)
     const size=Number(request.headers.get("Content-Length"))
     if(!Number.isInteger(size) || size<1 || size>1024) return reject(413)
-    const body=await request.json<{op?:string,room?:string,secret?:string,listing?:unknown}>().catch(()=>null)
+    const body=await request.json<{op?:string,room?:string,secret?:string,listing?:unknown,action?:unknown,code?:unknown}>().catch(()=>null)
     // Browsers polling the list must not consume the join/reconnect allowance.
     const bucket=body?.op==="list"?"list:"+ip:ip
     if(!(await env.ROOM_LIMIT.limit({key:bucket})).success) return reject(429)
     const user=await account(env.DB,request)
     if(!user) return reject(401)
+    if(body?.op==="friends") return friends(env.DB,user.id,body)
     if(body?.op==="list") return json(await listings(env.DB,user.id))
     if(!body?.op || !["create","join","resume","enter","cancel"].includes(body.op)) return reject(400)
     const id=body.op==="create"?token():body.room
