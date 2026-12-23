@@ -43,6 +43,7 @@
     <button id="surrender" hidden>サレンダー</button>
     <div id="delta" role="status"></div>
     <div id="panel"></div>
+    <p id="saveStatus" role="status"></p>
     <p id="notice" role="status"></p>
     <details id="log"><summary>対戦履歴</summary><ol></ol></details>
   </aside>
@@ -137,10 +138,15 @@
       </div>
       <button id="withdraw">募集を取り消す</button>
     </section>
-    <p id="matchInfo">操作の制限時間は1回3分です。ホストは両者の手札と山札を確認できます。接続情報は相手と共有されます。信頼できる相手と遊んでください。</p>
+    <p id="matchInfo">操作の制限時間は1回3分です。公開盤面を対戦ログに保存します。ホストは両者の手札と山札を確認できます。接続情報は相手と共有されます。信頼できる相手と遊んでください。</p>
     <button id="join" class="primary" hidden>対戦に参加する</button>
     <button id="exitRoom" hidden>対戦を終了して一覧へ</button>
   </div>
+  <details id="archives" hidden>
+    <summary>保存した対戦ログ</summary>
+    <div id="records"></div>
+    <p id="archiveStatus" role="status"></p>
+  </details>
   <p id="lobbyError" role="status"></p>
   <button id="back">練習を始める</button>
 </dialog>

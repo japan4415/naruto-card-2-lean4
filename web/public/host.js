@@ -106,7 +106,7 @@ export class Match {
     const cmd = this.opening ? JSON.stringify(this.setup) : mode === "scene" ? "scene" : "open"
     const initial = await this.runtime.call(cmd)
     if (initial.error) throw Error(initial.message)
-    this.publish(initial)
+    this.publish(initial,"deal")
     await this.automatic()
   }
 
@@ -127,13 +127,14 @@ export class Match {
     return {type:"sync",last,receipt:this.receipts[seat].get(last)?.result,frame:this.frame(seat)}
   }
 
-  publish({views}) {
+  publish({views},action="auto",by=null) {
     for (const seat of [0,1]) {
       const v = views[seat]
       const logs = changes(this.views?.[seat], v).map(text => ({seq:v.seq,text}))
       this.history[seat] = this.history[seat].concat(logs).slice(-20)
     }
     this.views = views
+    this.record?.({view:views[0],action,by,winner:views[0].winner})
     this.deadline=this.idleMs && views[0].winner==null && (this.opening || views[0].player!=null) ? this.now()+this.idleMs : null
     for (const seat of [0,1]) this.notify(seat)
   }
@@ -152,6 +153,7 @@ export class Match {
           "selected character departed":"対象が場を離れた場合の処理が未確定です。",
         })[next.message] ?? "この局面の自動処理を確定できません。"
         this.stopped={kind:next.error,message}
+        this.record?.({view:this.views[0],action:"stop"})
         for (const seat of [0,1]) this.notify(seat)
         break
       }
@@ -202,6 +204,7 @@ export class Match {
     this.opening=false
     this.deadline=null
     this.result={winner,reason}
+    this.record?.({view:this.views[0],action:reason,winner})
     for(const seat of [0,1]) {
       const text=winner==null?"両者が時間切れ":(winner===seat?"相手":"自分")+"が"+(reason==="timeout"?"時間切れ":"サレンダー")
       this.history[seat]=[...this.history[seat].slice(-19),{seq:this.views[seat].seq,text}]
@@ -226,12 +229,13 @@ export class Match {
       const initial = await this.runtime.call(JSON.stringify(this.setup))
       if (initial.error) throw Error(initial.message)
       this.opening = false
-      this.publish(initial)
+      this.publish(initial,"start")
     } else {
       if (this.views[seat].player !== seat) return failure("input")
       const reply = await this.runtime.call(JSON.stringify({seat, action}))
       if (reply.error) return reply
-      this.publish(reply)
+      const kind=["card","top","bottom","search","skip"].includes(action.kind)?"choice":action.kind
+      this.publish(reply,kind,seat)
     }
     await this.automatic()
     return {ok:true}

@@ -1,7 +1,7 @@
 import {version} from "./host.js"
 
 export async function signal(data, signal) {
-  const res=await fetch("/signal",{method:"POST",headers:{"Content-Type":"application/json"},
+  const res=await fetch(data.op==="record"?"/signal/record":"/signal",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(data),signal})
   if(res.status===401) throw Object.assign(Error("もう一度パスキーでログインしてください。"),{status:401})
   if(res.status===409) throw Object.assign(Error(data.op==="create"?"ほかのタブで募集中のロビーがあります。" :
