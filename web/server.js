@@ -38,8 +38,8 @@ export function server(iceServers=[],iceTransportPolicy="all") {
       let listing
       if(body.listing!==undefined) {
         const {mode,hostSeat,starter}=body.listing ?? {}
-        if(!["deal","scene"].includes(mode) || ![0,1].includes(hostSeat) || ![0,1].includes(starter)) return reply(400)
-        listing={mode,hostSeat,starter:mode==="scene"?0:starter}
+        if(mode!=="deal" || ![0,1].includes(hostSeat) || ![0,1].includes(starter)) return reply(400)
+        listing={mode,hostSeat,starter}
       }
       rooms.set(id,{host,invite,listing,last:now,queue:[[],[]],wait:[]})
       return reply(200,{room:id,secret:host,invite,listed:!!listing,iceServers,iceTransportPolicy})

@@ -58,13 +58,12 @@
     <h2>練習を始める</h2>
     <p>同じ端末で両席を交代して操作します。体験会の検証用デッキを使用し、防御側から応答します。裁定が未確定の処理では進行を保留します。</p>
     <button class="primary" value="deal">シャッフルして配る</button>
-    <button value="scene">カットインの練習</button>
     <button value="ordered">検証用の順で最初から</button>
     <button value="cancel">戻る</button>
   </form>
 </dialog>
 <dialog id="lobby" aria-labelledby="lobbyTitle">
-  <h2 id="lobbyTitle">通信対戦</h2>
+  <h2 id="lobbyTitle">対戦ロビー</h2>
   <p id="authStatus" role="status"></p>
   <div id="signedOut" hidden>
     <p>対戦にはパスキーが必要です。練習はログインせずに遊べます。</p>
@@ -99,7 +98,6 @@
       <section id="hostOptions" aria-labelledby="hostTitle">
         <h3 id="hostTitle">ロビーを作る</h3>
         <label>公開範囲<select id="visibility"><option value="public">一覧に公開</option><option value="private">招待のみ</option></select></label>
-        <label>開始局面<select id="mode"><option value="deal">初手から</option><option value="scene">カットインの練習</option></select></label>
         <label>自分の席<select id="hostSeat"><option value="0">紅</option><option value="1">青</option></select></label>
         <label>先攻<select id="starter"><option value="0">紅</option><option value="1">青</option></select></label>
         <p id="scope"></p>
@@ -127,7 +125,7 @@
     <button id="exitRoom" hidden>対戦を終了して一覧へ</button>
   </div>
   <p id="lobbyError" role="status"></p>
-  <button id="back">戻る</button>
+  <button id="back">練習を始める</button>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

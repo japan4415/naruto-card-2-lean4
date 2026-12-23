@@ -2,27 +2,21 @@ import {signal} from "./rtc.js"
 
 const $=s=>document.querySelector(s)
 const seat=(game,i)=>(i===0?"紅":"青")+" ・ "+(game.starter===i?"先攻":"後攻")
-const mode=game=>game.mode==="scene"?"カットインの練習":"初手から"
 
 export function preferences() {
-  const scene=$("#mode").value==="scene"
-  return {mode:$("#mode").value,hostSeat:Number($("#hostSeat").value),
-    starter:scene?0:Number($("#starter").value)}
+  return {mode:"deal",hostSeat:Number($("#hostSeat").value),starter:Number($("#starter").value)}
 }
 
 export function matching(enter,expired) {
   const lobby=$("#lobby"), rooms=$("#rooms"), info=$("#listStatus")
   let timer, request, previous, hosting
   function options() {
-    const scene=$("#mode").value==="scene"
-    $("#starter").disabled=scene
-    if(scene) $("#starter").value="0"
     $("#scope").textContent=$("#visibility").value==="private" ?
       "招待リンクを渡した相手だけが参加できます。" :
       $("#signedIn").hidden ? "同じ端末の別タブからロビーに参加できます。" :
       "ログイン中の人にプレイヤー名と対戦条件を公開します。"
   }
-  $("#visibility").onchange=$("#mode").onchange=options
+  $("#visibility").onchange=options
   function render(rows) {
     const next=JSON.stringify(rows)
     if(previous===next) return
@@ -44,7 +38,7 @@ export function matching(enter,expired) {
       const details=document.createElement("span"), join=document.createElement("button")
       item.className="openRoom "+(row.hostSeat===0?"blue":"red")
       name.textContent=row.name
-      details.textContent=mode(row)+"　あなたは"+seat(row,1-row.hostSeat)
+      details.textContent="初手から"+"　あなたは"+seat(row,1-row.hostSeat)
       join.textContent="参加"
       join.setAttribute("aria-label",row.name+"のロビーに参加")
       join.dataset.room=row.room
@@ -101,7 +95,7 @@ export function matching(enter,expired) {
     $("#exitRoom").hidden=view!=="active"
     $("#matchInfo").hidden=view==="wait"
     $("#back").textContent=view==="wait"?"待機したまま閉じる":"戻る"
-    $("#lobbyTitle").textContent=view==="find"?"マッチング":view==="wait"?"対戦ロビー":"通信対戦"
+    $("#lobbyTitle").textContent=view==="find"?"対戦ロビー":view==="wait"?"対戦ロビー":"通信対戦"
     if(view==="find") {
       options()
       $("#count").textContent=""
@@ -114,7 +108,7 @@ export function matching(enter,expired) {
     $("#hostName").textContent=$("#accountName").textContent || "あなた"
     $("#hostInfo").textContent=seat(game,game.hostSeat)
     $("#guestInfo").textContent=seat(game,1-game.hostSeat)
-    $("#waitDescription").textContent=mode(game)+"　／　"
+    $("#waitDescription").textContent="初手から"+"　／　"
     const publication=document.createElement("span")
     publication.id="publication"
     publication.textContent=session.listed ? (session.socket?"一覧に掲載中…":"一覧に公開中") : "招待のみ"
