@@ -28,6 +28,8 @@ export interface Room {
   hostPlayer:string
   listing?:string
   friendsOnly?:boolean
+  audience?:"public"|"friends"
+  hostSeat?:0|1
   invite?:string
   guest?:string
   guestPlayer?:string

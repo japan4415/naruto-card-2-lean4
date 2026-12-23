@@ -57,3 +57,25 @@ export function replay(title,steps) {
   show(0)
   viewer.showModal()
 }
+
+export function live(title) {
+  $("#viewerTitle").textContent="観戦中"
+  $("#versus").textContent=title
+  $("#moment").textContent="盤面を取得中…"
+  $("#playback").hidden=true
+  viewer.showModal()
+  const abort=new AbortController()
+  viewer.addEventListener("close",()=>abort.abort(),{once:true})
+  return {
+    signal:abort.signal,
+    update(step) {
+      display(step)
+      if(resultText(step)) $("#viewerTitle").textContent="対戦終了"
+    },
+    end(message) {
+      board.replaceChildren()
+      $("#viewerTitle").textContent="観戦終了"
+      $("#moment").textContent=message
+    }
+  }
+}

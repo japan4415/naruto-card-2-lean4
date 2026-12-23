@@ -24,7 +24,7 @@ try {
     },{action,data})
   }
   const finish=async credential=>(await post("/auth/finish",{credential})).status
-  for(const op of ["create","join","resume","enter","list","cancel","friends","history"]) assert.equal((await post("/signal",{op})).status,401)
+  for(const op of ["create","join","resume","enter","list","cancel","friends","history","watch"]) assert.equal((await post("/signal",{op})).status,401)
   assert.equal((await post("/auth/start",{action:"add"})).status,401)
   assert.equal((await post("/auth/start",{action:"register",name:" "})).status,400)
   const registration=await challenge("register","練習者")

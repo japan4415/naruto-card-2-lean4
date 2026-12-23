@@ -120,6 +120,17 @@
       <div id="people"></div>
       <p id="friendStatus" role="status"></p>
     </details>
+    <details id="live" hidden>
+      <summary>対戦を観戦する</summary>
+      <div id="liveList"></div>
+      <p id="liveStatus" role="status"></p>
+      <button id="refreshLive">一覧を更新</button>
+    </details>
+    <label id="consentLine" hidden><input id="watchConsent" type="checkbox">
+      <span>この対戦の観戦を許可する
+        <small>両者が許可した場合のみ、ロビーの公開範囲に合わせて名前と公開盤面を表示します。招待のみの対戦は対象外です。</small>
+      </span>
+    </label>
     <div id="finder" hidden>
       <section id="browse" aria-labelledby="browseTitle">
         <div class="listHeading">

@@ -1,3 +1,4 @@
+import {spectating} from "./spectate.js"
 import {friends} from "./friends.js"
 import {signal} from "./rtc.js"
 
@@ -89,9 +90,14 @@ export function matching(enter,expired) {
   document.addEventListener("visibilitychange",()=>document.hidden ? stop() : refresh())
   lobby.addEventListener("close",stop)
 
+  const showLive=spectating(expired)
   const showFriends=friends(refresh,expired)
   function screen(view) {
-    showFriends(view==="find" && !$("#signedIn").hidden)
+    const signedIn=!$("#signedIn").hidden
+    showLive(view==="find" && signedIn)
+    $("#consentLine").hidden=!signedIn || !["find","invite"].includes(view)
+    if($("#consentLine").hidden) $("#watchConsent").checked=false
+    showFriends(view==="find" && signedIn)
     stop()
     previous=null
     rooms.replaceChildren()

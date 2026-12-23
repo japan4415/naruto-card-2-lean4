@@ -634,13 +634,14 @@ async function connect(host,openRoom) {
   const guestSeat=1-hostSeat
   const params=locationHash()
   let session
-  if(host) session=await signal({op:"create",listing:$("#visibility").value==="private"?undefined:gameOptions})
+  const watch=$("#watchConsent").checked
+  if(host) session=await signal({op:"create",watch,listing:$("#visibility").value==="private"?undefined:gameOptions})
   else if(params.has("room")){
     const room=params.get("room")
     session=await signal({op:"resume",room,secret:sessionStorage.getItem("seat:"+room)})
   } else {
     const [room,secret]=openRoom?[openRoom]:params.get("join").split(".")
-    session=await signal({op:openRoom?"enter":"join",room,secret})
+    session=await signal({op:openRoom?"enter":"join",room,secret,watch})
     sessionStorage.setItem("seat:"+room,session.secret)
     history.replaceState(null,"","#room="+room)
   }
