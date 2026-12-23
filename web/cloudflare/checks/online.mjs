@@ -236,7 +236,8 @@ async function elapsed() {
   let polls=0
   await page.route("**/signal",route=>{
     if(route.request().postDataJSON().op!=="active") return route.fulfill({json:[]})
-    const offset=polls++*10000
+    // Each poll supplies a fresh reference independent of the local clock.
+    const offset=polls++*12000
     const json=[59000+offset,3599000+offset,null].map((elapsedMs,i)=>({
       room:String(i),seat:i%2,updated:now.getTime(),elapsedMs,name:["山田","長".repeat(24),"旧対戦"][i]
     }))
@@ -245,7 +246,7 @@ async function elapsed() {
   await page.goto(origin)
   const labels=page.locator("#currentGames .elapsed")
   await labels.first().waitFor()
-  const first=page.locator("#currentGames button").first()
+  const first=page.getByRole("button",{name:"山田との対戦に復帰する",exact:true})
   await first.focus()
   assert.deepEqual(await labels.allTextContents(),["経過 00:59","経過 59:59","経過 —"])
   await page.clock.runFor(1000)
@@ -257,7 +258,7 @@ async function elapsed() {
   await page.locator("#refresh:enabled").waitFor()
   assert.equal(polls,2)
   assert.ok(await button.evaluate(el=>document.activeElement===el))
-  assert.deepEqual(await labels.allTextContents(),["経過 01:09","経過 1:00:09","経過 —"])
+  assert.deepEqual(await labels.allTextContents(),["経過 01:11","経過 1:00:11","経過 —"])
   console.log("PASS elapsed time, old matches, mobile width, poll count and keyboard focus")
 }
 
@@ -294,7 +295,7 @@ async function recovery() {
   const first=await elapsed.textContent()
   assert.match(first,/^経過 \d{2}:\d{2}$/)
   await restored.waitForFunction(old=>document.querySelector("#currentGames .elapsed")?.textContent!==old,first)
-  assert.ok(await elapsed.textContent()>first)
+  assert.ok((await elapsed.textContent())>first)
   assert.ok(await entry.evaluate(el=>document.activeElement===el))
   await restored.keyboard.press("Enter")
   await restored.waitForSelector("#table:not(.opening) .hand")

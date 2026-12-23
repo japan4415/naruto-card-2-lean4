@@ -82,6 +82,10 @@ export function matching(enter,expired,recover) {
       const meta=document.createElement("span"), elapsed=document.createElement("span")
       const updated=document.createElement("span")
       meta.className="matchDetails"
+      meta.id="match-details-"+row.room
+      // Keep the button name stable while its timing details change.
+      button.setAttribute("aria-label",row.name+"との対戦に復帰する")
+      button.setAttribute("aria-describedby",meta.id)
       elapsed.className="elapsed"
       updated.textContent=new Date(row.updated).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新"
       meta.append((row.seat?"青":"紅")+"の席",elapsed,updated)
@@ -91,12 +95,11 @@ export function matching(enter,expired,recover) {
       if(focus===row.room) button.focus({preventScroll:true})
     }
   }
-  function recoverable(rows) {
+  function recoverable(rows,received=performance.now()) {
     renderActive(rows)
     clearInterval(elapsedTimer)
     if(!rows.length) return
     const labels=$("#currentGames").querySelectorAll(".elapsed")
-    const received=performance.now()
     function tick() {
       const delta=performance.now()-received
       labels.forEach((label,i)=>{
@@ -125,13 +128,14 @@ export function matching(enter,expired,recover) {
     const {signal:abort}=request
     $("#refresh").disabled=true
     try {
+      // The public list may finish later than the private match clocks.
       const [rows,active]=await Promise.all([
         signal({op:"list"},abort),
-        $("#signedIn").hidden?[]:signal({op:"active"},abort)
+        $("#signedIn").hidden?{rows:[]}:signal({op:"active"},abort).then(rows=>({rows,received:performance.now()}))
       ])
       if(abort.aborted) return
       render(rows)
-      recoverable(active)
+      recoverable(active.rows,active.received)
       info.textContent="10秒ごとに自動更新"
     } catch(error) {
       if(abort.aborted) return
