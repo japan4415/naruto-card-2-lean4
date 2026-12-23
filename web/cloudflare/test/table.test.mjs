@@ -4,10 +4,10 @@ import test from "node:test"
 import {table,turnMs} from "../src/table.js"
 import {existsSync} from "node:fs"
 
-const prepared=existsSync(new URL("../.cloudflare/table/program.json",import.meta.url))
+const prepared=existsSync(new URL("../generated/program.json",import.meta.url))
 const check=prepared ? test : test.skip
 
-const artifact=name=>readFile(new URL("../.cloudflare/table/"+name,import.meta.url))
+const artifact=name=>readFile(new URL("../generated/"+name,import.meta.url))
 let wasm,program
 async function start(now,saved) {
   const {runtime}=await import("../src/runtime.js")

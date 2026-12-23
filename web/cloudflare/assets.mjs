@@ -49,7 +49,7 @@ for(const [name,data] of files) {
 }
 // Use the same validated runtime and package order for the Worker build.
 // Workers instantiate a statically imported Wasm module. No dynamic compilation.
-const generated=join(here,".cloudflare/table")
+const generated=join(here,"generated")
 const root="engine/"+dirname(config.program)+"/"
 const bundle=JSON.parse(files.get("engine/"+config.program))
 const runtime=JSON.parse(files.get("engine/"+config.runtime))
@@ -64,6 +64,12 @@ const packages=set.packages.map(({path,byteLength,sha256})=>{
   return bytes.toString("base64")
 })
 await mkdir(generated,{recursive:true})
-await writeFile(join(generated,"runtime.wasm"),files.get("engine/"+dirname(config.runtime)+"/runtime.wasm"))
-await writeFile(join(generated,"program.json"),JSON.stringify({compatibility,packages,id:bundle.contentId}))
+// Rebuilding unchanged inputs must not restart a running development room.
+async function generate(name,bytes) {
+  const path=join(generated,name)
+  const previous=await readFile(path).catch(()=>null)
+  if(!previous?.equals(bytes)) await writeFile(path,bytes)
+}
+await generate("runtime.wasm",files.get("engine/"+dirname(config.runtime)+"/runtime.wasm"))
+await generate("program.json",Buffer.from(JSON.stringify({compatibility,packages,id:bundle.contentId})))
 console.log("Prepared",files.size,"files for Workers Static Assets")
