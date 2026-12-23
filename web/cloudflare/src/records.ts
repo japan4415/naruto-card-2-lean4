@@ -17,11 +17,11 @@ export async function appendSteps(db:D1Database,id:string,room:Room,steps:{n:num
   const latest=steps.at(-1)!
   const result=resultText(latest.step)
   await db.batch([
-    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result,audience,host_seat,expires) VALUES(?,?,?,?,?,?,?,?,?)
+    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result,audience,host_seat,expires,started) VALUES(?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(room) DO UPDATE SET updated=excluded.updated,latest=excluded.latest,result=excluded.result
       WHERE matches.latest<excluded.latest AND matches.result=''`)
       .bind(id,room.hostPlayer,room.guestPlayer,Date.now(),latest.n,result,room.audience ?? "none",
-        room.hostSeat ?? 0,room.managed?room.expires:0),
+        room.hostSeat ?? 0,room.managed?room.expires:0,room.managed?.started ?? null),
     ...steps.map(({n,step})=>db.prepare(`INSERT OR IGNORE INTO steps(room,n,body) SELECT room,?,? FROM matches WHERE room=? AND latest>=?`)
       .bind(n,JSON.stringify(step),id,n))
   ])
@@ -29,11 +29,13 @@ export async function appendSteps(db:D1Database,id:string,room:Room,steps:{n:num
 
 export async function active(db:D1Database,me:string) {
   // No seat keys, private views, or internal player identifiers in the lobby.
+  const now=Date.now()
   const rows=await db.prepare(`SELECT m.room,p.name,m.updated,m.expires,
+    MAX(0,?-m.started) AS elapsedMs,
     CASE WHEN m.host=? THEN m.host_seat ELSE 1-m.host_seat END AS seat
     FROM matches m JOIN players p ON p.id=CASE WHEN m.host=? THEN m.guest ELSE m.host END
     WHERE (m.host=? OR m.guest=?) AND m.expires>? AND m.result=''
-    ORDER BY m.updated DESC LIMIT 30`).bind(me,me,me,me,Date.now()).all()
+    ORDER BY m.updated DESC LIMIT 30`).bind(now,me,me,me,me,now).all()
   return rows.results
 }
 
