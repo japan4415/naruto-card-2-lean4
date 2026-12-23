@@ -9,16 +9,22 @@ export async function append(db:D1Database,id:string,room:Room,n:number,raw:unkn
   if(!room.guestPlayer || !Number.isSafeInteger(n) || n<0 || n>=4096) return json(null,400)
   let step
   try {step=publicStep(raw as Parameters<typeof publicStep>[0])} catch {return json(null,400)}
-  const result=resultText(step)
+  await appendSteps(db,id,room,[{n,step}])
+  return json({ok:true})
+}
+
+export async function appendSteps(db:D1Database,id:string,room:Room,steps:{n:number,step:unknown}[]) {
+  const latest=steps.at(-1)!
+  const result=resultText(latest.step)
   await db.batch([
-    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result,audience,host_seat) VALUES(?,?,?,?,?,?,?,?)
+    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result,audience,host_seat,expires) VALUES(?,?,?,?,?,?,?,?,?)
       ON CONFLICT(room) DO UPDATE SET updated=excluded.updated,latest=excluded.latest,result=excluded.result
       WHERE matches.latest<excluded.latest AND matches.result=''`)
-      .bind(id,room.hostPlayer,room.guestPlayer,Date.now(),n,result,room.audience ?? "none",room.hostSeat ?? 0),
-    db.prepare(`INSERT OR IGNORE INTO steps(room,n,body) SELECT room,?,? FROM matches WHERE room=? AND latest>=?`)
-      .bind(n,JSON.stringify(step),id,n)
+      .bind(id,room.hostPlayer,room.guestPlayer,Date.now(),latest.n,result,room.audience ?? "none",
+        room.hostSeat ?? 0,room.managed?room.expires:0),
+    ...steps.map(({n,step})=>db.prepare(`INSERT OR IGNORE INTO steps(room,n,body) SELECT room,?,? FROM matches WHERE room=? AND latest>=?`)
+      .bind(n,JSON.stringify(step),id,n))
   ])
-  return json({ok:true})
 }
 
 export async function history(db:D1Database,me:string,room?:string,after=-1) {

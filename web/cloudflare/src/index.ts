@@ -1,3 +1,4 @@
+import { Authority } from "./authority.ts"
 import { DurableObject } from "cloudflare:workers"
 import { admit, isToken, parseSignal, seatFor, settings, token, type Room, type Seat } from "./protocol.ts"
 import { account, auth, json, production } from "./auth.ts"
@@ -7,11 +8,11 @@ import { available, listings, presence, reserve, unlist } from "./lobbies.ts"
 
 type SignalBody={
   op?:string,room?:string,secret?:string,listing?:unknown,action?:unknown,code?:unknown,
-  n?:number,step?:unknown,watch?:boolean
+  n?:number,step?:unknown,watch?:boolean,managed?:boolean,game?:unknown
 }
 type RoomCommand={
   op:string,secret:string,player:string,listed:boolean,friendsOnly:boolean,allowed:boolean,
-  n:number,step:unknown,hostSeat:0|1,consent:boolean
+  n:number,step:unknown,hostSeat:0|1,consent:boolean,managed:boolean,starter:0|1
 }
 
 const reject=(status:number)=>json(null,status)
@@ -94,36 +95,42 @@ export default {
     const id=body.op==="create"?token():body.room
     if(!isToken(id)) return reject(403)
     const listed=body.op==="create" && body.listing!==undefined
-    let friendsOnly=false,hostSeat:0|1=0
-    if(listed) {
-      const game=settings(body.listing)
+    const managed=body.managed===true
+    let friendsOnly=false,hostSeat:0|1=0,starter:0|1=0
+    if(listed || (managed && body.op==="create")) {
+      const game=settings(listed?body.listing:body.game)
       if(!game) return reject(400)
       hostSeat=game.hostSeat
+      starter=game.starter
       friendsOnly=game.visibility==="friends"
-      if(!await reserve(env.DB,id,user,game)) return reject(409)
+      if(listed && !await reserve(env.DB,id,user,game)) return reject(409)
     }
     const allowed=(body.op==="enter" || body.op==="join") && !!await available(env.DB,id,user.id)
     if(body.op==="enter" && !allowed) return reject(409)
     return env.ROOMS.getByName(id).fetch("https://room.internal/"+id,{
-      method:"POST",body:JSON.stringify({op:body.op,secret:body.secret,player:user.id,listed,friendsOnly,allowed,hostSeat,consent:body.watch===true})
+      method:"POST",body:JSON.stringify({op:body.op,secret:body.secret,player:user.id,listed,friendsOnly,allowed,hostSeat,starter,managed,consent:body.watch===true})
     })
   }
 } satisfies ExportedHandler<Env>
 
 export class SignalingRoom extends DurableObject<Env> {
+  private authority:Authority
+
   constructor(ctx:DurableObjectState,env:Env) {
     super(ctx,env)
+    this.authority=new Authority(ctx,env.DB)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping","pong"))
   }
 
   async fetch(request:Request) {
     if(request.method==="POST") {
-      const {op,secret,player,listed,friendsOnly,allowed,n,step,hostSeat,consent}=await request.json<RoomCommand>()
+      const {op,secret,player,listed,friendsOnly,allowed,n,step,hostSeat,consent,managed,starter}=await request.json<RoomCommand>()
       // Parse the complete request before opening the storage read/write sequence.
       const current=await this.ctx.storage.get<Room>("room")
       const room=new URL(request.url).pathname.slice(1)
       if(op==="create" && !current) {
         const r:Room={host:token(),hostPlayer:player,invite:token(),expires:Date.now()+lifetime}
+        if(managed) {r.managed={id:room,starter};r.hostSeat=hostSeat}
         if(listed) r.listing=room
         if(friendsOnly) r.friendsOnly=true
         if(listed && consent) {
@@ -132,11 +139,11 @@ export class SignalingRoom extends DurableObject<Env> {
         }
         await this.ctx.storage.put("room",r)
         await this.ctx.storage.setAlarm(r.expires)
-        return json({room,secret:r.host,invite:r.invite,socket:true,listed})
+        return json({room,secret:r.host,invite:r.invite,socket:true,listed,managed})
       }
       if(!current) return reject(403)
       if(op==="record") {
-        if(seatFor(current,secret,player)!=="host") return reject(403)
+        if(current.managed || seatFor(current,secret,player)!=="host") return reject(403)
         return append(this.env.DB,room,current,n,step)
       }
       if(op==="cancel") {
@@ -150,16 +157,20 @@ export class SignalingRoom extends DurableObject<Env> {
       }
       if(current.friendsOnly && (op==="join" || op==="enter") && !allowed) return reject(403)
       if(op==="enter" && !this.peer("guest")) return reject(409)
+      if(current.managed && (!managed || player===current.hostPlayer)) return reject(403)
       const listing=current.listing
       const key=admit(current,op,secret,player)
       if(!key) return reject(op==="enter"?409:403)
       if(op!=="resume") {
         if(!consent) delete current.audience
         // Public and invitation joins consume the same seat before external I/O.
-        await this.ctx.storage.put("room",current)
+        await this.ctx.storage.transaction(async tx=>{
+          await tx.put("room",current)
+          if(current.managed) await tx.setAlarm(Date.now()+1000)
+        })
         if(listing) this.ctx.waitUntil(unlist(this.env.DB,listing))
       }
-      return json({room,secret:key,socket:true})
+      return json({room,secret:key,socket:true,managed:!!current.managed})
     }
     const current=await this.ctx.storage.get<Room>("room")
     if(!current || current.expires<=Date.now()) return reject(403)
@@ -174,7 +185,7 @@ export class SignalingRoom extends DurableObject<Env> {
     const pair=new WebSocketPair()
     this.ctx.acceptWebSocket(pair[1],[seat])
     const listing=seat==="host"?current.listing:undefined
-    pair[1].serializeAttachment({seat,session,listing,expires:current.expires})
+    pair[1].serializeAttachment({seat,session,listing,expires:current.expires,managed:!!current.managed})
     if(listing) this.ctx.waitUntil(this.publish(pair[1],listing,current.expires))
     if(seat==="host") this.peer("host")?.send(JSON.stringify({type:"host-online"}))
     return new Response(null,{status:101,webSocket:pair[0],headers:{"Sec-WebSocket-Protocol":"table"}})
@@ -196,7 +207,7 @@ export class SignalingRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws:WebSocket,raw:string|ArrayBuffer) {
-    const meta=ws.deserializeAttachment() as {seat:Seat,session:string,expires:number,listing?:string,pulse?:number,window?:number,count?:number}
+    const meta=ws.deserializeAttachment() as {seat:Seat,session:string,expires:number,managed?:boolean,listing?:string,pulse?:number,window?:number,count?:number,inputWindow?:number,inputs?:number}
     if (ws.readyState!==WebSocket.OPEN) return
     if (Date.now()>=meta.expires) return ws.close(4000,"Expired")
     if(raw==="waiting" && meta.seat==="host") {
@@ -206,6 +217,24 @@ export class SignalingRoom extends DurableObject<Env> {
       ws.serializeAttachment(meta)
       await this.publish(ws,meta.listing,meta.expires)
       return
+    }
+    if(meta.managed && typeof raw==="string" && raw.length<=4096) {
+      let input
+      try {input=JSON.parse(raw)} catch {return ws.close(1008,"Invalid message")}
+      if(input?.type==="sync" || input?.type==="intent") {
+        if(!meta.inputWindow || Date.now()-meta.inputWindow>=60000) {
+          meta.inputWindow=Date.now()
+          meta.inputs=0
+        }
+        meta.inputs=(meta.inputs ?? 0)+1
+        if(meta.inputs>120) return ws.close(1008,"Too many inputs")
+        ws.serializeAttachment(meta)
+        return this.ctx.blockConcurrencyWhile(async()=>{
+          const current=await this.ctx.storage.get<Room>("room")
+          if(!current?.managed || !current.guest || ws.readyState!==WebSocket.OPEN) return
+          await this.authority.advance(current,{ws,seat:meta.seat,input})
+        })
+      }
     }
     const message=parseSignal(meta.seat,raw)
     if (!message) return ws.close(1008,"Invalid signal")
@@ -238,9 +267,15 @@ export class SignalingRoom extends DurableObject<Env> {
   }
 
   async alarm() {
-    for(const ws of this.ctx.getWebSockets()) ws.close(4000,"Expired")
-    const room=await this.ctx.storage.get<Room>("room")
-    if(room?.listing) await unlist(this.env.DB,room.listing)
-    await this.ctx.storage.deleteAll()
+    await this.ctx.blockConcurrencyWhile(async()=>{
+      const room=await this.ctx.storage.get<Room>("room")
+      if(room?.managed && room.guest && Date.now()<room.expires) {
+        await this.authority.advance(room)
+        return
+      }
+      for(const ws of this.ctx.getWebSockets()) ws.close(4000,"Expired")
+      if(room?.listing) await unlist(this.env.DB,room.listing)
+      await this.ctx.storage.deleteAll()
+    })
   }
 }

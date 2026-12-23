@@ -30,6 +30,7 @@ export interface Room {
   friendsOnly?:boolean
   audience?:"public"|"friends"
   hostSeat?:0|1
+  managed?:{id:string,starter:0|1}
   invite?:string
   guest?:string
   guestPlayer?:string

@@ -5,7 +5,8 @@ import {launch,device,origin} from "./browser.mjs"
 const browser=await launch()
 async function player(url,name,guest) {
   assert.equal(new URL(url).origin,origin)
-  const page=await browser.newPage(guest ? {viewport:{width:390,height:844}} : {})
+  const context=await browser.newContext(guest ? {viewport:{width:390,height:844}} : {})
+  const page=await context.newPage()
   page.setDefaultTimeout(15000)
   page.on("pageerror",e=>console.error(e.message))
   page.on("response",r=>{
@@ -142,6 +143,62 @@ async function watch() {
   await fan.click("#closeViewer")
   assert.ok(!(await post(fan,{op:"watch"})).result.some(r=>r.room===room))
   console.log("PASS bilateral consent, read-only live board, updates, result and match privacy")
+}
+
+// Speak the authenticated seat protocol directly so the test also works
+// across a browser restart and without a peer-to-peer transport.
+async function authority() {
+  const host=await player(origin,"時計の紅",false)
+  const guest=await player(origin,"時計の青",false)
+  const created=await post(host,{op:"create",managed:true,game:{mode:"deal",hostSeat:0,starter:1}})
+  const {room,secret,invite}=created.result
+  async function seat(page,key) {
+    await page.evaluate(({room,key})=>{
+      const socket=window.seatSocket=new WebSocket("/signal/"+room,["table",key])
+      window.messages=[]
+      socket.onmessage=e=>messages.push(JSON.parse(e.data))
+      socket.onopen=()=>socket.send(JSON.stringify({type:"sync"}))
+    },{room,key})
+    await page.waitForFunction(()=>seatSocket.readyState===1)
+  }
+  await seat(host,secret)
+  const join=await post(guest,{op:"join",room,secret:invite,managed:true})
+  assert.equal(join.status,200)
+  await seat(guest,join.result.secret)
+  const frame=async p=>{
+    await p.waitForFunction(()=>messages.some(m=>m.type==="sync"))
+    return p.evaluate(()=>messages.find(m=>m.type==="sync").frame)
+  }
+  const a=await frame(host),b=await frame(guest)
+  assert.equal(a.view.self.seat,0)
+  assert.equal(b.view.self.seat,1)
+  assert.deepEqual(a.view.other.hand,[])
+  assert.ok(a.remaining>0 && a.remaining<=180000)
+  assert.equal(a.matchId,b.matchId)
+  await host.evaluate(({matchId,seq})=>seatSocket.send(JSON.stringify({
+    type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
+  })),a)
+  await host.waitForFunction(()=>messages.some(m=>m.type==="result" && m.result.ok))
+  await host.close()
+  if(process.argv.includes("--idle")) {
+    const observer=await guest.context().newPage()
+    await guest.close()
+    console.log("Both seats closed, waiting for the real alarm")
+    await observer.waitForTimeout(186000)
+    await observer.goto(origin)
+    // D1 history is independent of the object. Reading it cannot expire a turn.
+    const log=(await post(observer,{op:"history",room})).result
+    assert.equal(log.at(-1).action,"timeout")
+    assert.equal(log.at(-1).winner,0)
+    assert.equal(log.filter(s=>s.action==="timeout").length,1)
+    console.log("PASS durable alarm recorded one timeout with both seats closed")
+    return
+  }
+  await guest.evaluate(({matchId,seq})=>seatSocket.send(JSON.stringify({
+    type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
+  })),b)
+  await guest.waitForFunction(()=>messages.some(m=>m.type==="frame" && m.view.self.count===6))
+  console.log("PASS server Lean, private initial views and turn progress with host closed")
 }
 
 async function lifecycle() {
@@ -286,7 +343,8 @@ async function online() {
 }
 
 try {
-  if(process.argv.includes("--lifecycle")) await lifecycle()
+  if(process.argv.includes("--authority")) await authority()
+  else if(process.argv.includes("--lifecycle")) await lifecycle()
   else if(process.argv.includes("--watch")) await watch()
   else if(process.argv.includes("--scopes")) await friends(scopes)
   else if(process.argv.includes("--friends")) await friends()

@@ -5,6 +5,7 @@
   "scripts": {
     "prepare-assets": "node assets.mjs",
     "dev": "npm run prepare-assets && cf dev --host localhost --port 8788 --strictPort",
+    "pretypecheck": "npm run prepare-assets",
     "typecheck": "cf workers types && tsc",
     "build": "npm run prepare-assets && cf build",
     "deploy": "cf deploy --prebuilt",
