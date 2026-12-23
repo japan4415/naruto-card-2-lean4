@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {admit,seatFor,token,parseSignal,settings} from "../src/protocol.ts"
+import {admit,reclaim,seatFor,token,parseSignal,settings} from "../src/protocol.ts"
 
 test("one invitation, a separate guest seat and an absolute expiry",()=>{
   const invite=token()
@@ -24,6 +24,23 @@ test("one invitation, a separate guest seat and an absolute expiry",()=>{
   room.expires=Date.now()
   assert.equal(admit(room,"resume",guest,"b"),null)
   assert.equal(seatFor(room,room.host,"a"),null)
+})
+
+test("a closed browser can recover its own managed seat only",()=>{
+  const room={host:token(),hostPlayer:"a",managed:{id:token(),starter:1},expires:Date.now()+120000}
+  assert.equal(reclaim(room,"a"),null)
+  room.guest=token()
+  room.guestPlayer="b"
+  const {host,guest}=room
+  assert.equal(reclaim(room,"c"),null)
+  assert.equal(reclaim({...room,managed:undefined},"a"),null)
+  assert.equal(reclaim(room,"a"),"host")
+  assert.equal(room.guest,guest)
+  assert.equal(seatFor(room,host,"a"),null)
+  assert.equal(seatFor(room,room.host,"a"),"host")
+  assert.equal(reclaim(room,"b"),"guest")
+  assert.equal(seatFor(room,guest,"b"),null)
+  assert.equal(reclaim({...room,expires:Date.now()},"b"),null)
 })
 
 test("a listed seat can be claimed once, through the list or an invitation",()=>{

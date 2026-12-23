@@ -27,6 +27,16 @@ export async function appendSteps(db:D1Database,id:string,room:Room,steps:{n:num
   ])
 }
 
+export async function active(db:D1Database,me:string) {
+  // No seat keys, private views, or internal player identifiers in the lobby.
+  const rows=await db.prepare(`SELECT m.room,p.name,m.updated,m.expires,
+    CASE WHEN m.host=? THEN m.host_seat ELSE 1-m.host_seat END AS seat
+    FROM matches m JOIN players p ON p.id=CASE WHEN m.host=? THEN m.guest ELSE m.host END
+    WHERE (m.host=? OR m.guest=?) AND m.expires>? AND m.result=''
+    ORDER BY m.updated DESC LIMIT 30`).bind(me,me,me,me,Date.now()).all()
+  return rows.results
+}
+
 export async function history(db:D1Database,me:string,room?:string,after=-1) {
   if(room===undefined) {
     const before=cutoff()

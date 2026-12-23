@@ -1,8 +1,8 @@
 import { Authority } from "./authority.ts"
 import { DurableObject } from "cloudflare:workers"
-import { admit, isToken, parseSignal, seatFor, settings, token, type Room, type Seat } from "./protocol.ts"
+import { admit, reclaim, isToken, parseSignal, seatFor, settings, token, type Room, type Seat } from "./protocol.ts"
 import { account, auth, json, production } from "./auth.ts"
-import { append, history, watch } from "./records.ts"
+import { active, append, history, watch } from "./records.ts"
 import { friends } from "./friends.ts"
 import { available, listings, presence, reserve, unlist } from "./lobbies.ts"
 
@@ -72,7 +72,7 @@ export default {
     if(!Number.isInteger(size) || size<1 || size>(recording?49152:1024)) return reject(413)
     const body=await request.json<SignalBody>().catch(()=>null)
     // Browsers polling the list must not consume the join/reconnect allowance.
-    const reading=body?.op==="history" || body?.op==="watch"
+    const reading=body?.op==="active" || body?.op==="history" || body?.op==="watch"
     const bucket=reading || body?.op==="list"?body.op+":"+ip:ip
     const limiter=recording || reading?env.RECORD_LIMIT:env.ROOM_LIMIT
     if(!(await limiter.limit({key:bucket})).success) return reject(429)
@@ -89,9 +89,10 @@ export default {
       if(body.op==="watch") return watch(env.DB,user.id,body.room)
       return history(env.DB,user.id,body.room,body.n)
     }
+    if(body?.op==="active") return json(await active(env.DB,user.id))
     if(body?.op==="friends") return friends(env.DB,user.id,body)
     if(body?.op==="list") return json(await listings(env.DB,user.id))
-    if(!body?.op || !["create","join","resume","enter","cancel"].includes(body.op)) return reject(400)
+    if(!body?.op || !["create","join","resume","recover","enter","cancel"].includes(body.op)) return reject(400)
     const id=body.op==="create"?token():body.room
     if(!isToken(id)) return reject(403)
     const listed=body.op==="create" && body.listing!==undefined
@@ -148,6 +149,15 @@ export class SignalingRoom extends DurableObject<Env> {
       return json({room,secret:r.host,invite:r.invite,socket:true,listed,managed})
     }
     if(!current) return reject(403)
+    if(op==="recover" || (op==="resume" && current.managed)) {
+      const role=op==="recover"?reclaim(current,player):seatFor(current,secret,player)
+      if(!role || !current.guest || !current.managed) return reject(403)
+      if(op==="recover") {
+        await this.ctx.storage.put("room",current)
+        for(const ws of this.ctx.getWebSockets(role)) ws.close(4001,"Replaced")
+      }
+      return json({room,secret:current[role],socket:true,managed:true,host:role==="host"})
+    }
     if(op==="record") {
       if(current.managed || seatFor(current,secret,player)!=="host") return reject(403)
       return append(this.env.DB,room,current,n,step)

@@ -179,6 +179,7 @@ async function authority() {
     type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
   })),a)
   await host.waitForFunction(()=>messages.some(m=>m.type==="result" && m.result.ok))
+  const hostContext=host.context()
   await host.close()
   if(process.argv.includes("--idle")) {
     const observer=await guest.context().newPage()
@@ -198,7 +199,25 @@ async function authority() {
     type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
   })),b)
   await guest.waitForFunction(()=>messages.some(m=>m.type==="frame" && m.view.self.count===6))
-  console.log("PASS server Lean, private initial views and turn progress with host closed")
+  const returning=await hostContext.newPage()
+  await returning.goto(origin)
+  const row=(await post(returning,{op:"active"})).result.find(m=>m.room===room)
+  assert.equal(row.seat,0)
+  assert.equal(row.name,"時計の青")
+  assert.deepEqual(Object.keys(row).sort(),["expires","name","room","seat","updated"])
+  const outsider=await player(origin,"別のプレイヤー",false)
+  assert.equal((await post(outsider,{op:"recover",room})).status,403)
+  assert.deepEqual((await post(outsider,{op:"active"})).result,[])
+  const claimed=(await post(returning,{op:"recover",room})).result
+  assert.equal(claimed.host,true)
+  assert.equal((await post(returning,{op:"resume",room,secret})).status,403)
+  await seat(returning,claimed.secret)
+  const after=await frame(returning)
+  assert.equal(after.matchId,a.matchId)
+  assert.deepEqual(after.view.self.hand,a.view.self.hand)
+  assert.equal(after.view.other.count,6)
+  assert.equal(after.view.other.hand.length,0)
+  console.log("PASS server Lean, guest play, passkey seat recovery and token rotation")
 }
 
 async function lifecycle() {
