@@ -5,6 +5,13 @@ import {signal} from "./rtc.js"
 const $=s=>document.querySelector(s)
 const seat=(game,i)=>(i===0?"紅":"青")+" ・ "+(game.starter===i?"先攻":"後攻")
 
+function duration(ms) {
+  const seconds=Math.floor(ms/1000)
+  const pad=n=>String(n).padStart(2,"0")
+  const hours=Math.floor(seconds/3600)
+  return (hours?hours+":":"")+pad(Math.floor(seconds/60)%60)+":"+pad(seconds%60)
+}
+
 export function preferences() {
   return {mode:"deal",visibility:$("#visibility").value,hostSeat:Number($("#hostSeat").value),starter:Number($("#starter").value)}
 }
@@ -54,30 +61,58 @@ export function matching(enter,expired,recover) {
       if(focus===row.room) join.focus({preventScroll:true})
     }
   }
-  let lastActive
-  function recoverable(rows) {
-    const index=JSON.stringify(rows)
+  let lastActive, elapsedTimer
+  function renderActive(rows) {
+    // Only replace buttons when the list changes. A tick or a clock resync
+    // must leave keyboard focus and any press in progress intact.
+    const index=JSON.stringify(rows,["room","name","seat","updated"])
+    const list=$("#currentGames")
     if(lastActive===index) return
     lastActive=index
-    const box=$("#recoverable"),list=$("#currentGames")
     const focus=document.activeElement?.dataset.recover
     list.replaceChildren()
-    box.hidden=!rows.length
+    $("#recoverable").hidden=!rows.length
     for(const row of rows) {
       const button=document.createElement("button")
-      const name=document.createElement("strong"), label=document.createElement("span")
-      const time=new Date(row.updated).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})
       button.dataset.recover=row.room
+      const name=document.createElement("strong"), action=document.createElement("span")
       name.textContent="対 "+row.name
-      label.textContent=(row.seat?"青":"紅")+"の席　"+time+" 更新　復帰する"
-      button.append(name,label)
+      action.textContent="復帰する"
+      action.className="returnAction"
+      const meta=document.createElement("span"), elapsed=document.createElement("span")
+      const updated=document.createElement("span")
+      meta.className="matchDetails"
+      meta.id="match-details-"+row.room
+      // Keep the button name stable while its timing details change.
+      button.setAttribute("aria-label",row.name+"との対戦に復帰する")
+      button.setAttribute("aria-describedby",meta.id)
+      elapsed.className="elapsed"
+      updated.textContent=new Date(row.updated).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新"
+      meta.append((row.seat?"青":"紅")+"の席",elapsed,updated)
+      button.append(name,meta,action)
       button.onclick=()=>recover(row.room)
       list.append(button)
       if(focus===row.room) button.focus({preventScroll:true})
     }
   }
+  function recoverable(rows,received=performance.now()) {
+    renderActive(rows)
+    clearInterval(elapsedTimer)
+    if(!rows.length) return
+    const labels=$("#currentGames").querySelectorAll(".elapsed")
+    function tick() {
+      const delta=performance.now()-received
+      labels.forEach((label,i)=>{
+        const ms=rows[i].elapsedMs
+        label.textContent=ms==null?"経過 —":"経過 "+duration(ms+delta)
+      })
+    }
+    tick()
+    elapsedTimer=setInterval(tick,1000)
+  }
 
   function stop() {
+    clearInterval(elapsedTimer)
     clearTimeout(timer)
     request?.abort()
     request=null
@@ -93,13 +128,14 @@ export function matching(enter,expired,recover) {
     const {signal:abort}=request
     $("#refresh").disabled=true
     try {
+      // The public list may finish later than the private match clocks.
       const [rows,active]=await Promise.all([
         signal({op:"list"},abort),
-        $("#signedIn").hidden?[]:signal({op:"active"},abort)
+        $("#signedIn").hidden?{rows:[]}:signal({op:"active"},abort).then(rows=>({rows,received:performance.now()}))
       ])
       if(abort.aborted) return
       render(rows)
-      recoverable(active)
+      recoverable(active.rows,active.received)
       info.textContent="10秒ごとに自動更新"
     } catch(error) {
       if(abort.aborted) return
