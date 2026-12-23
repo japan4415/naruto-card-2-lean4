@@ -46,6 +46,24 @@ test("connection owns seat, deal order and redraw decision stay at host", async 
   assert.equal(calls.length,2)
 })
 
+test("surrender is tied to the submitting seat and final across reconnects",async()=>{
+  for(const mode of ["deal","ordered"]) {
+    const {game,ask,calls}=fixture()
+    await game.open(mode)
+    const intent=ask({kind:"surrender",seat:0})
+    assert.equal((await game.submit(1,intent)).ok,true)
+    assert.equal((await game.submit(1,intent)).ok,true)
+    for(const seat of [0,1]) {
+      const {frame}=game.snapshot(seat)
+      assert.deepEqual(frame.result,{winner:0,reason:"surrender"})
+      assert.equal(frame.opening,false)
+      assert.equal(frame.history.length,1)
+      assert.equal((await game.submit(seat,ask({kind:"surrender"},2))).error,"illegal")
+    }
+    assert.equal(calls.length,1)
+  }
+})
+
 test("malformed actions cannot reach the engine", () => {
   for (const action of [{kind:"auto"}, {kind:"open"}, {kind:"attack",source:"serial7"},
       {kind:"support",index:0,windowStart:-1}, {kind:"set",slot:5},{kind:"support",cost:[-1]}, {kind:"main",targets:["xS1"]}]) {
