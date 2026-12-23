@@ -29,7 +29,7 @@ nav {margin-left:auto;gap:6px}
 nav button {font-size:14px;padding:0 1em;border-color:#585a70}
 #status {color:var(--muted);font-size:.88rem}
 main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,26vw,440px);gap:clamp(18px,2vw,36px);align-items:start}
-#mat {
+#mat,#stage {
   container-type:inline-size;position:relative;border-radius:17px;
   background:repeating-linear-gradient(145deg,transparent 0 8%,#887f7509 8% 11%,transparent 11% 16%),linear-gradient(#efede8,#fcfbf6,#edeae4);
   color:var(--ink); user-select:none; -webkit-user-select:none;overflow:hidden;
@@ -46,7 +46,7 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,26vw,440px);
     --spread:calc((100cqw - 100 * var(--unit)) / 9);
   }
 }
-#table {font-size:clamp(11px,1.75 * var(--unit),17px); padding:0 1.6cqw calc(1.5 * var(--unit));min-height:calc(98 * var(--unit))}
+#table,#publicBoard {font-size:clamp(11px,1.75 * var(--unit),17px); padding:0 1.6cqw calc(1.5 * var(--unit));min-height:calc(98 * var(--unit))}
 .seat,.divider {height:calc(5.2 * var(--unit)); padding:0 2.5cqw; font-weight:750}
 .seat {justify-content:space-between}
 .seat span {color:#545664;font-size:.93em}
@@ -98,7 +98,7 @@ main {display:grid; grid-template-columns:minmax(0,1fr) clamp(305px,26vw,440px);
 #mat .hand .available:not(:hover,:focus-visible) {translate:0 calc((var(--shift) - .6) * var(--unit))}
 #mat .picked {outline:calc(.36 * var(--unit)) solid #1b1d34;outline-offset:calc(.2 * var(--unit));z-index:4}
 .check {position:absolute;right:calc(-1.5 * var(--unit));top:calc(-1.25 * var(--unit));display:grid;place-items:center;width:calc(3.2 * var(--unit));height:calc(3.2 * var(--unit));border-radius:100%;background:var(--ink);border:2px solid white;font-size:calc(2 * var(--unit))}
-#mat .target {outline:calc(.4 * var(--unit)) solid #bd4b00;outline-offset:calc(.24 * var(--unit))}
+#mat .target,#publicBoard .target {outline:calc(.4 * var(--unit)) solid #bd4b00;outline-offset:calc(.24 * var(--unit))}
 #mat .candidate:not(.picked) {outline:2px dashed #1b1d34;outline-offset:calc(.2 * var(--unit))}
 #mat .candidate:focus-visible {outline-color:#4836d6}
 #mat .field.drop:empty:before {content:"登場";color:#7e3600}
@@ -288,6 +288,26 @@ dialog {width:min(410px,92vw);padding:24px;border:1px solid #707387;border-radiu
 .person {display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #ffffff30}
 .person strong {flex:1;overflow-wrap:anywhere}
 .person small {display:block;color:var(--muted)}
+#viewer {width:min(96vw,1420px);max-height:96dvh;padding:16px}
+#viewer .bar {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.studio {display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,25%);gap:16px;align-items:start}
+#stage {--unit:min(1cqw,max(5px,(100svh - 140px) / 87));min-width:0}
+#publicBoard {min-height:auto}
+#publicBoard .seat:last-child {--color:var(--red)}
+#publicBoard .seat:first-child {--color:var(--blue)}
+#publicBoard .attacking {outline:3px solid #006878}
+.transport {display:grid;gap:12px;padding:12px 0}
+#versus {overflow-wrap:anywhere}
+#moment {font-size:1.15rem;color:#ffbc69}
+#progress {font-variant-numeric:tabular-nums}
+#seek {margin:0;width:100%;height:44px;accent-color:var(--orange)}
+#playback>div {display:grid;gap:6px;grid-template-columns:1fr 1.4fr 1fr}
+#playback button {padding-inline:4px}
+@media(max-width:760px) {
+  #viewer {padding:10px}
+  .studio {grid-template-columns:minmax(0,1fr);gap:4px}
+  .transport {gap:6px}
+}
 #records {max-height:40dvh;overflow:auto}
 #records details {border-top:1px solid #ffffff30}
 #records li {font-size:.9rem}

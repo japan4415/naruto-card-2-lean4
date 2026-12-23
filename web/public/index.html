@@ -56,6 +56,22 @@
   <div class="bar"><h2 id="wideTitle">札を選ぶ</h2><button id="collapse">閉じる</button></div>
   <div id="positions"></div>
 </dialog>
+<dialog id="viewer" aria-labelledby="viewerTitle">
+  <div class="bar"><h2 id="viewerTitle"></h2><button id="closeViewer" autofocus>閉じる</button></div>
+  <div class="studio">
+    <div id="stage"><div id="publicBoard"></div></div>
+    <div class="transport">
+      <p id="versus"></p>
+      <strong id="moment" role="status"></strong>
+      <div id="playback">
+        <output id="progress" for="seek"></output>
+        <input id="seek" type="range" min="0" step="1" aria-label="再生位置">
+        <div><button id="prev">前へ</button><button id="play" class="primary">再生</button><button id="next">次へ</button></div>
+      </div>
+      <p>手札は枚数だけ表示します。表向きの札を押すと拡大できます。</p>
+    </div>
+  </div>
+</dialog>
 <dialog id="practice">
   <form method="dialog">
     <h2>練習を始める</h2>
