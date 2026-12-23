@@ -205,6 +205,7 @@ h2 {font-size:clamp(1.32rem,2.2vw,2rem);line-height:1.5;font-weight:950}
   position:sticky;bottom:0;z-index:13;background:var(--ink);
   padding:8px 0 max(8px,env(safe-area-inset-bottom));align-self:start
 }
+#surrender {width:100%;margin-top:8px;color:#ffc088;border-color:#9a7160}
 #notice:not(:empty) {margin-top:12px}
 #log {margin-top:1rem;border-top:1px solid #505368}
 summary {padding:.8rem 0}

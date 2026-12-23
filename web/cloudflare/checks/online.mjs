@@ -137,6 +137,12 @@ async function online() {
   await guest.reload({waitUntil:"domcontentloaded"})
   await guest.getByText("全部引き直す",{exact:true}).click()
   await host.waitForSelector("#table:not(.opening) .hand > :nth-child(6)")
+  guest.once("dialog",dialog=>dialog.dismiss())
+  await guest.click("#surrender")
+  guest.once("dialog",dialog=>dialog.accept())
+  await guest.click("#surrender")
+  await host.getByText("サレンダー　あなたの勝利",{exact:true}).waitFor()
+  await guest.getByText("サレンダー　相手の勝利",{exact:true}).waitFor()
   for(const page of [host,guest]) {
     await page.click("#connect")
     await page.click("#exitRoom")

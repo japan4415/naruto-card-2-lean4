@@ -1,5 +1,5 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/6:demo-2026-12:fixture/1:defender-first"
+export const version = "table/7:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
 const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
@@ -18,7 +18,7 @@ export function delivery(previous, next, snapshot=false) {
   return "apply"
 }
 const kinds = ["keep","redraw","summon","set","main","attack","support","pass","recharge",
-  "end","ex","skip","card","top","bottom","search"]
+  "end","ex","skip","card","top","bottom","search","surrender"]
 
 export function normalize(a) {
   if (!a || !kinds.includes(a.kind)) return null
@@ -111,7 +111,7 @@ export class Match {
   frame(seat) {
     const view = this.views[seat]
     return { type:"frame", matchId:this.id, seq:view.seq, view, revision:this.revision[seat], history:this.history[seat],
-      opening:this.opening, ready:this.decisions[seat] !== null, stopped:this.stopped ?? null }
+      result:this.result ?? null, opening:this.opening, ready:this.decisions[seat] !== null, stopped:this.stopped ?? null }
   }
 
   notify(seat) {
@@ -179,8 +179,24 @@ export class Match {
     return result
   }
 
+  // A concession ends a session without inventing a Lean rules transition.
+  finish(winner,reason) {
+    if(this.result || this.views[0].winner!=null || this.stopped) return
+    this.opening=false
+    this.result={winner,reason}
+    for(const seat of [0,1]) {
+      const text=(winner===seat?"相手":"自分")+"がサレンダー"
+      this.history[seat]=[...this.history[seat].slice(-19),{seq:this.views[seat].seq,text}]
+      this.notify(seat)
+    }
+  }
+
   async play(seat, baseSeq, action) {
-    if (this.stopped || this.views[seat].seq !== baseSeq) return failure("stale")
+    if (this.stopped || this.result || this.views[seat].winner!=null || this.views[seat].seq !== baseSeq) return failure("stale")
+    if(action.kind==="surrender") {
+      this.finish(1-seat,"surrender")
+      return {ok:true}
+    }
     if (this.opening) {
       if (!["keep","redraw"].includes(action.kind) || this.decisions[seat] !== null) return failure("input")
       this.decisions[seat] = action.kind

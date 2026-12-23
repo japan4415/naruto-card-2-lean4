@@ -58,8 +58,11 @@ function render() {
   hidePeek()
   const restore=$("#panel").contains(document.activeElement) && document.activeElement.matches(":focus-visible")
   const v = frame.view, c = selected(), mine = ownTurn()
-  const ready = connected && !sending && !drawTimer && !frame.stopped
-  const play = ready && mine && !frame.opening
+  const ended=!!frame.result || v.winner!==null
+  const ready = (connected || ended) && !sending && !drawTimer && !frame.stopped
+  $("#surrender").hidden=ended || !!frame.stopped
+  $("#surrender").disabled=!ready
+  const play = ready && mine && !frame.opening && !ended
   const main = play && v.phase==="main"
   const inHand = c?.key.startsWith("H")
   const place=placement(v,c)
@@ -84,7 +87,13 @@ function render() {
       add("伏せ札を確認",()=>select(available.face.key),"primary")
     }
   }
-  if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
+  if(ended) {
+    heading="対戦終了"
+    const winner=frame.result?.winner ?? v.winner
+    description=(frame.result?"サレンダー　":"")+(local?(winner?"青":"紅")+"の勝利":winner===v.self.seat?"あなたの勝利":"相手の勝利")
+    add("ロビーに戻る",()=>{backToDirectory();showLobby()},"primary")
+  }
+  else if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
   else if (frame.stopped) {
     heading=({unresolved:"裁定待ち",unsupported:"未対応",illegal:"自動処理を停止"})[frame.stopped.kind]
     description=frame.stopped.message+" 勝敗は確定していません。"
@@ -94,8 +103,6 @@ function render() {
     description=frame.ready?"相手の選択を待っています":"5枚を確認し、全て引き直すかを選びます。"
     if(!c) hint="札の詳細はマウスを重ねるか長押しで確認できます。"
     if (!frame.ready) {confirm("このまま","keep");add("全部引き直す",()=>send("redraw"))}
-  } else if (v.winner!==null) {
-    description=v.winner===v.self.seat?"あなたの勝利":"相手の勝利"
   } else if (play) {
     if (v.choice) {
       description=prompts[v.choice.kind]
@@ -236,6 +243,7 @@ function localFrame(seat,f) {
   if (f.opening ? seat===0 && !f.ready : seat===(v.player ?? v.actor)) receive(f)
 }
 function reset() {
+  $("#surrender").hidden=true
   clearTimeout(drawTimer)
   drawTimer=undefined
   clearMotion()
@@ -268,7 +276,7 @@ async function start(mode="deal") {
 }
 
 async function send(kind, extra={}) {
-  if (sending || drawTimer || !connected || frame.stopped) return
+  if (!frame || sending || drawTimer || !connected || frame.stopped || frame.result || frame.view.winner!==null) return
   const {matchId,seq,view} = frame
   const keyboard=document.activeElement?.matches("main button:focus-visible")
   // Passing never plays the inspected card, which can be an opponent's support.
@@ -544,6 +552,11 @@ document.addEventListener("keydown",e=>{
   }
   list[(i+d+list.length)%list.length].focus()
 })
+$("#surrender").onclick=()=>{
+  if(!frame) return
+  const who=local?(frame.view.self.seat?"青":"紅")+"の席が":""
+  if(confirm(who+"サレンダーしますか？　相手の勝利で対戦が終了します。")) send("surrender")
+}
 $("#start").onclick=()=>{ $("#practice").returnValue="cancel";$("#practice").showModal() }
 $("#practice").onclose=()=>{
   const mode=$("#practice").returnValue
@@ -738,7 +751,11 @@ async function initiate(host,openRoom){
 
 function backToDirectory() {
   clearInvite()
-  start()
+  reset()
+  local=true
+  status("ロビー")
+  waiting()
+  $("#table").replaceChildren()
   $("#lobbyError").textContent=""
   renderLobby()
 }
