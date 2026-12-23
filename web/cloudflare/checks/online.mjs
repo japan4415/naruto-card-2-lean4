@@ -12,15 +12,10 @@ async function player(url,name,guest) {
     if(r.status()===429) console.error("Rate limited",new URL(r.url()).pathname,r.request().postDataJSON()?.op)
   })
   await device(page)
-  let requests=0
-  page.on("request",r=>{if(r.url().includes("/auth/")) requests++})
   await page.goto(url,{waitUntil:"domcontentloaded"})
-  if(!guest) {
-    await page.waitForSelector("#table.opening .hand")
-    assert.equal(requests,0)
-    await page.click("#connect")
-  }
   await page.waitForSelector("#signedOut")
+  assert.ok(await page.isVisible("#lobby") && !await page.isVisible(".hand"))
+  assert.equal(await page.locator("#mode, [value=scene]").count(),0)
   assert.ok(!await page.isVisible("#create") && !await page.isVisible("#join"))
   await page.click("#signup summary")
   await page.fill("#playerName",name)
@@ -67,7 +62,6 @@ async function lifecycle() {
     await new Promise(resolve=>setTimeout(resolve,500))
   }
   assert.equal((await post(guest,{op:"enter",room:gone.room})).status,409)
-  await host.click("#connect")
   const open=await create()
   const results=await Promise.all([post(guest,{op:"join",...open}),post(guest,{op:"enter",room:open.room})])
   assert.equal(results.filter(r=>r.status===200).length,1)
@@ -78,7 +72,6 @@ async function lifecycle() {
 async function online() {
   const host=await player(origin,"先攻の検査",false)
   await host.selectOption("#visibility","private")
-  await host.selectOption("#mode","scene")
   await host.click("#create")
   await host.waitForSelector("#invite")
   const guest=await player(await host.inputValue("#invite"),"後攻の検査",true)
@@ -86,8 +79,8 @@ async function online() {
   assert.equal((await post(guest,{op:"enter",room:privateRoom})).status,409)
   assert.equal((await post(guest,{op:"list"})).result.some(r=>r.room===privateRoom),false)
   await guest.click("#join")
-  await guest.waitForSelector('[data-key="S0"]')
-  await host.waitForSelector("#curve[d]")
+  for(const p of [guest,host]) await p.waitForSelector("#table.opening .hand")
+  await host.getByText("このまま",{exact:true}).click()
   assert.equal(await guest.textContent("#status"),"通信 ・ ゲスト")
   const seat=await guest.evaluate(()=>{
     const room=location.hash.slice(6)
@@ -95,18 +88,14 @@ async function online() {
   })
   assert.equal((await post(host,{op:"resume",...seat})).status,403)
   await guest.reload({waitUntil:"domcontentloaded"})
-  await guest.waitForSelector('[data-key="S0"]')
-  await guest.click('[data-key="S0"]')
-  await guest.getByText("チャクラを自動選択",{exact:true}).click()
-  await guest.getByText("発動する",{exact:true}).click()
-  await host.getByText("パスする",{exact:true}).waitFor()
+  await guest.getByText("全部引き直す",{exact:true}).click()
+  await host.waitForSelector("#table:not(.opening) .hand > :nth-child(6)")
   for(const page of [host,guest]) {
     await page.click("#connect")
     await page.click("#exitRoom")
     await page.waitForSelector("#finder")
   }
   await host.selectOption("#visibility","public")
-  await host.selectOption("#mode","deal")
   await host.selectOption("#hostSeat","1")
   const create=async()=>{
     await host.click("#create")

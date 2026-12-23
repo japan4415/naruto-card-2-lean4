@@ -39,6 +39,10 @@ async function open(url="/") {
   f.src=url
   document.querySelector("#views").append(f)
   await loaded
+  if(url==="/") {
+    check(q(f,"#lobby").open && !q(f,".hand") && !q(f,"#mode"),"初期画面はロビー")
+    click(f,"#back")
+  }
   return f
 }
 const card=(f,key)=>q(f,'#table [data-key="'+key+'"]')
@@ -189,7 +193,7 @@ async function solo() {
     "先攻の初手を維持して1枚ドロー")
   report.textContent+="\n両席の初手5枚、維持と引き直し、先攻の1枚ドローを確認"
   click(f,"#start")
-  click(f,'#practice [value=scene]')
+  q(f,"#practice").close("scene")
   await until(()=>ready(f,"伏せ札を確認"),"カットインの練習")
   check(q(f,".available")===card(f,"S0") && !q(f,".hand .available"),"防御側の伏せ札だけが応答候補")
   check(q(f,"#audio").ariaPressed==="false","音の初期値")
@@ -402,8 +406,15 @@ async function pair() {
   }
   click(h,"#connect")
   await until(()=>!q(h,"#online").hidden,"端末内の通信検査")
-  check(q(h,"#mode").value==="deal","通信対戦の初期設定は初手から")
-  q(h,"#mode").value="scene"
+  // Only the test iframe starts from the combat fixture.
+  const script=h.contentDocument.createElement("script")
+  script.type="module"
+  script.textContent=`import {Match} from "./host.js"
+    const open=Match.prototype.open
+    Match.prototype.open=function(){return open.call(this,"scene")}
+    window.fixtureReady=true`
+  h.contentDocument.head.append(script)
+  await until(()=>h.contentWindow.fixtureReady,"検査用局面")
   click(h,"#create")
   await until(()=>q(h,"#invite").value,"招待")
   const g=await open(q(h,"#invite").value)

@@ -45,7 +45,7 @@ test("a listed seat can be claimed once, through the list or an invitation",()=>
 test("public match options are limited to the two seats and supported starting positions",()=>{
   const game={mode:"deal",hostSeat:0,starter:1}
   assert.deepEqual(settings({...game,name:"ignored",invite:"ignored"}),game)
-  assert.deepEqual(settings({...game,mode:"scene"}),{mode:"scene",hostSeat:0,starter:0})
+  assert.equal(settings({...game,mode:"scene"}),null)
   for(const input of [null,{},1,{...game,mode:"ordered"},{...game,starter:"1"},{...game,hostSeat:2}])
     assert.equal(settings(input),null)
 })

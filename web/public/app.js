@@ -572,6 +572,7 @@ function renderLobby() {
   const params=locationHash()
   const view=directory.waiting?"wait":!local?"active":params.has("join")?"invite":params.has("room")?"resume":"find"
   directory.screen(view)
+  if(local && !frame) $("#back").textContent="練習を始める"
   $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
 }
 function showLobby() {
@@ -762,6 +763,7 @@ $("#copy").onclick=async()=>{
   try {await navigator.clipboard.writeText($("#invite").value);$("#lobbyError").textContent="コピーしました"}
   catch {$("#lobbyError").textContent="選択したリンクをコピーしてください。"}
 }
+lobby.oncancel=e=>{if(local && !frame) e.preventDefault()}
 $("#back").onclick=()=>{
   lobby.close()
   if(!frame && local){clearInvite();start()}
@@ -771,4 +773,8 @@ if(locationHash().has("join")||locationHash().has("room")){
   status("招待")
   if(locationHash().has("room") && sessionStorage.getItem("seat:"+locationHash().get("room")))initiate(false)
   else showLobby()
-} else start()
+} else {
+  status("ロビー")
+  $("#table").replaceChildren()
+  showLobby()
+}
