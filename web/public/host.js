@@ -1,5 +1,5 @@
 // One host owns the two private views. Only frame(seat) crosses a channel.
-export const version = "table/7:demo-2026-12:fixture/1:defender-first"
+export const version = "table/8:demo-2026-12:fixture/1:defender-first"
 const failure = (message, error = "illegal") => ({ error, message })
 const index = n => Number.isSafeInteger(n) && n >= 0
 const ref = key => typeof key === "string" && /^(?:x?L|(?:x?F|H)(?:0|[1-9]\d?)|S[0-4])$/.test(key)
@@ -93,7 +93,9 @@ export class Match {
   tail = Promise.resolve()
   connected = true
 
-  constructor(runtime, send) {
+  constructor(runtime, send, idleMs=0, now=()=>Date.now()) {
+    this.idleMs=idleMs
+    this.now=now
     this.runtime = runtime
     this.send = send
   }
@@ -111,6 +113,7 @@ export class Match {
   frame(seat) {
     const view = this.views[seat]
     return { type:"frame", matchId:this.id, seq:view.seq, view, revision:this.revision[seat], history:this.history[seat],
+      remaining:this.deadline==null?null:Math.max(0,this.deadline-this.now()),
       result:this.result ?? null, opening:this.opening, ready:this.decisions[seat] !== null, stopped:this.stopped ?? null }
   }
 
@@ -131,6 +134,7 @@ export class Match {
       this.history[seat] = this.history[seat].concat(logs).slice(-20)
     }
     this.views = views
+    this.deadline=this.idleMs && views[0].winner==null && (this.opening || views[0].player!=null) ? this.now()+this.idleMs : null
     for (const seat of [0,1]) this.notify(seat)
   }
 
@@ -171,7 +175,12 @@ export class Match {
     const seen = receipts.get(request.requestId)
     if (seen) return seen.key === key ? seen.result : failure("duplicate")
     if (request.requestId <= (this.lastId?.[seat] ?? -1)) return failure("stale")
-    const result = await this.play(seat, request.baseSeq, action)
+    this.expire()
+    // A timely input can still be inside the WASM worker at the deadline.
+    this.processing=true
+    let result
+    try {result=await this.play(seat,request.baseSeq,action)}
+    finally {this.processing=false}
     receipts.set(request.requestId, {key,result})
     this.lastId ??= [-1,-1]
     this.lastId[seat] = request.requestId
@@ -179,13 +188,22 @@ export class Match {
     return result
   }
 
+  // The host measures time at the same boundary that validates actions.
+  // Pings, UI selections, reconnects and rejected requests do not buy time.
+  expire() {
+    if(this.processing || this.deadline==null || this.now()<this.deadline) return
+    const winner=this.opening ? this.decisions.findIndex(d=>d!==null) : 1-this.views[0].player
+    this.finish(winner<0?null:winner,"timeout")
+  }
+
   // A concession ends a session without inventing a Lean rules transition.
   finish(winner,reason) {
     if(this.result || this.views[0].winner!=null || this.stopped) return
     this.opening=false
+    this.deadline=null
     this.result={winner,reason}
     for(const seat of [0,1]) {
-      const text=(winner===seat?"相手":"自分")+"がサレンダー"
+      const text=winner==null?"両者が時間切れ":(winner===seat?"相手":"自分")+"が"+(reason==="timeout"?"時間切れ":"サレンダー")
       this.history[seat]=[...this.history[seat].slice(-19),{seq:this.views[seat].seq,text}]
       this.notify(seat)
     }

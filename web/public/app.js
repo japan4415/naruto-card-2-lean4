@@ -12,7 +12,7 @@ const tell = message => $("#notice").textContent = message
 const fresh = () => ({source:"",kind:"",cost:[],targets:[]})
 let match, frame, local = true, sending = false, connected = true, ui = fresh(), hand = []
 let sendRemote, disconnect, lastRequest = 0
-let drawTimer
+let drawTimer, clockTimer, due
 const handOrder = [null,null]
 const modes = {main:"メイン",window:"カットイン",choice:"効果の選択",won:"対戦終了"}
 const prompts = {top:"山札の上に戻す手札を選びます",exile:"除外する手札を選びます",
@@ -89,8 +89,9 @@ function render() {
   }
   if(ended) {
     heading="対戦終了"
-    const winner=frame.result?.winner ?? v.winner
-    description=(frame.result?"サレンダー　":"")+(local?(winner?"青":"紅")+"の勝利":winner===v.self.seat?"あなたの勝利":"相手の勝利")
+    const winner=frame.result ? frame.result.winner : v.winner
+    const reason=frame.result?.reason==="timeout"?"時間切れ　":frame.result?"サレンダー　":""
+    description=winner==null?"両者が時間切れで引き分け":reason+(local?(winner?"青":"紅")+"の勝利":winner===v.self.seat?"あなたの勝利":"相手の勝利")
     add("ロビーに戻る",()=>{backToDirectory();showLobby()},"primary")
   }
   else if (!connected) { heading="接続待ち"; description="接続が戻るまでこの局面を維持します。" }
@@ -206,6 +207,16 @@ function render() {
   $("#log summary").textContent=logs.length?"履歴　"+frame.history.at(-1).text:"対戦履歴"
 }
 
+function tick() {
+  const clock=$("#clock")
+  clock.hidden=due==null
+  if(clock.hidden) return
+  const seconds=Math.max(0,Math.ceil((due-Date.now())/1000))
+  const who=frame.opening ? (frame.ready?"相手":"初手") : ownTurn()?"あなた":"相手"
+  clock.textContent=who+"　残り "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")
+  clock.classList.toggle("urgent",seconds<=30)
+}
+
 function receive(next) {
   if (frame?.matchId===next.matchId && next.seq<frame.seq) return
   release()
@@ -213,6 +224,8 @@ function receive(next) {
   drawTimer=undefined
   const previous = frame
   frame=next
+  due=next.remaining==null?null:Date.now()+next.remaining
+  tick()
   ui=fresh()
   const self=next.view.self
   const remaining=[...self.hand]
@@ -243,6 +256,9 @@ function localFrame(seat,f) {
   if (f.opening ? seat===0 && !f.ready : seat===(v.player ?? v.actor)) receive(f)
 }
 function reset() {
+  clearInterval(clockTimer)
+  due=null
+  $("#clock").hidden=true
   $("#surrender").hidden=true
   clearTimeout(drawTimer)
   drawTimer=undefined
@@ -642,11 +658,12 @@ async function connect(host,openRoom) {
   let pending, synced=false
   const pendingKey="pending:"+session.room
   const game = host ? new Match(engine(),(seat,f)=>{
-    if(match!==game || !synced)return
+    if(match!==game || (!synced && !f.result))return
     if(seat===hostSeat) receive(f)
     else if(connected) wire.write(f)
-  }) : null
+  },180000) : null
   match=game
+  clockTimer=setInterval(()=>{game?.expire();tick()},500)
   let initializing
   const wire=link(session,host,{
     matching:directory.pairing,

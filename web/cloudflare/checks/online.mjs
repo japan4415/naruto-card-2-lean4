@@ -177,6 +177,15 @@ async function online() {
   await guest.waitForSelector("#table.opening .hand")
   await host.waitForSelector("#table.opening .hand")
   assert.equal(await guest.textContent("#status"),"通信 ・ ゲスト")
+  await host.getByText("このまま",{exact:true}).click()
+  await host.getByText("相手の選択を待っています",{exact:true}).waitFor()
+  await host.waitForSelector("#clock")
+  await host.evaluate(()=>{
+    const now=Date.now
+    Date.now=()=>now()+181000
+  })
+  await host.getByText("時間切れ　あなたの勝利",{exact:true}).waitFor()
+  await guest.getByText("時間切れ　相手の勝利",{exact:true}).waitFor()
   assert.equal((await post(guest,{op:"join",...open})).status,403)
   assert.equal((await post(guest,{op:"list"})).result.some(r=>r.room===open.room),false)
   await guest.click("#connect")

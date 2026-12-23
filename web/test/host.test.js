@@ -64,6 +64,60 @@ test("surrender is tied to the submitting seat and final across reconnects",asyn
   }
 })
 
+test("clock runs only for outstanding decisions and cannot be extended by retries",async()=>{
+  for(const active of [null,0,1]) {
+    const {game,ask,calls}=fixture()
+    let t=100
+    game.now=()=>t
+    game.idleMs=180000
+    await game.open("deal")
+    t+=120000
+    if(active!==null) await game.submit(active,ask({kind:"keep"}))
+    assert.equal(game.snapshot(0).frame.remaining,60000)
+    game.connected=false
+    t+=60000
+    game.expire()
+    assert.deepEqual(game.frame(1).result,{winner:active,reason:"timeout"})
+    assert.equal(game.frame(1).remaining,null)
+    assert.equal(calls.length,1)
+  }
+  const {game,ask,calls}=fixture()
+  let t=0
+  game.now=()=>t
+  game.idleMs=300
+  await game.open("ordered")
+  t=290
+  await game.submit(0,ask({kind:"pass"}))
+  t=310
+  await game.submit(0,ask({kind:"pass"}))
+  await game.submit(1,ask({kind:"pass"},1,1))
+  assert.equal(game.frame(0).remaining,280)
+  t=590
+  assert.equal((await game.submit(0,ask({kind:"pass"},2,1))).message,"stale")
+  assert.deepEqual(game.frame(0).result,{winner:1,reason:"timeout"})
+  assert.equal(calls.length,2)
+  const practice=fixture().game
+  await practice.open("deal")
+  assert.equal(practice.frame(0).remaining,null)
+})
+
+test("a move submitted on time is not timed out during WASM evaluation",async()=>{
+  const {game,ask}=fixture()
+  let now=0
+  game.now=()=>now
+  game.idleMs=100
+  await game.open("ordered")
+  game.runtime.call=async()=>{
+    now=110
+    game.expire()
+    return {views:[frame(1),frame(1)]}
+  }
+  now=99
+  assert.equal((await game.submit(0,ask({kind:"pass"}))).ok,true)
+  assert.equal(game.frame(0).result,null)
+  assert.equal(game.frame(0).remaining,100)
+})
+
 test("malformed actions cannot reach the engine", () => {
   for (const action of [{kind:"auto"}, {kind:"open"}, {kind:"attack",source:"serial7"},
       {kind:"support",index:0,windowStart:-1}, {kind:"set",slot:5},{kind:"support",cost:[-1]}, {kind:"main",targets:["xS1"]}]) {
