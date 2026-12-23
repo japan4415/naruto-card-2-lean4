@@ -601,7 +601,7 @@ async function connect(host,openRoom) {
   const guestSeat=1-hostSeat
   const params=locationHash()
   let session
-  if(host) session=await signal({op:"create",listing:$("#visibility").value==="public"?gameOptions:undefined})
+  if(host) session=await signal({op:"create",listing:$("#visibility").value==="private"?undefined:gameOptions})
   else if(params.has("room")){
     const room=params.get("room")
     session=await signal({op:"resume",room,secret:sessionStorage.getItem("seat:"+room)})

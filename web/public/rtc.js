@@ -10,7 +10,7 @@ export async function signal(data, signal) {
   if(res.status===403 && data.op==="cancel") return {closed:true}
   if(res.status===403 && data.op==="enter") throw Error("このロビーの募集は終了しました。")
   if(res.status===403 && data.op==="resume") throw Error("参加時のアカウントと部屋の有効期限を確認してください。")
-  if(!res.ok) throw Error(res.status===403?"招待が期限切れか、すでに使用されています。":"接続情報を交換できません。")
+  if(!res.ok) throw Error(res.status===403?"招待の有効期限、使用状況、友人限定の設定を確認してください。":"接続情報を交換できません。")
   return res.json()
 }
 

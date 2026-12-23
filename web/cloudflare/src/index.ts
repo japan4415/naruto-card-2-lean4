@@ -70,14 +70,17 @@ export default {
     const id=body.op==="create"?token():body.room
     if(!isToken(id)) return reject(403)
     const listed=body.op==="create" && body.listing!==undefined
+    let friendsOnly=false
     if(listed) {
       const game=settings(body.listing)
       if(!game) return reject(400)
+      friendsOnly=game.visibility==="friends"
       if(!await reserve(env.DB,id,user,game)) return reject(409)
     }
-    if(body.op==="enter" && !await available(env.DB,id,user.id)) return reject(409)
+    const allowed=(body.op==="enter" || body.op==="join") && !!await available(env.DB,id,user.id)
+    if(body.op==="enter" && !allowed) return reject(409)
     return env.ROOMS.getByName(id).fetch("https://room.internal/"+id,{
-      method:"POST",body:JSON.stringify({op:body.op,secret:body.secret,player:user.id,listed})
+      method:"POST",body:JSON.stringify({op:body.op,secret:body.secret,player:user.id,listed,friendsOnly,allowed})
     })
   }
 } satisfies ExportedHandler<Env>
@@ -90,13 +93,14 @@ export class SignalingRoom extends DurableObject<Env> {
 
   async fetch(request:Request) {
     if(request.method==="POST") {
-      const {op,secret,player,listed}=await request.json<{op:string,secret:string,player:string,listed:boolean}>()
+      const {op,secret,player,listed,friendsOnly,allowed}=await request.json<{op:string,secret:string,player:string,listed:boolean,friendsOnly:boolean,allowed:boolean}>()
       // Parse the complete request before opening the storage read/write sequence.
       const current=await this.ctx.storage.get<Room>("room")
       const room=new URL(request.url).pathname.slice(1)
       if(op==="create" && !current) {
         const r:Room={host:token(),hostPlayer:player,invite:token(),expires:Date.now()+lifetime}
         if(listed) r.listing=room
+        if(friendsOnly) r.friendsOnly=true
         await this.ctx.storage.put("room",r)
         await this.ctx.storage.setAlarm(r.expires)
         return json({room,secret:r.host,invite:r.invite,socket:true,listed})
@@ -111,6 +115,7 @@ export class SignalingRoom extends DurableObject<Env> {
         if(current.listing) await unlist(this.env.DB,room)
         return json({ok:true})
       }
+      if(current.friendsOnly && (op==="join" || op==="enter") && !allowed) return reject(403)
       if(op==="enter" && !this.peer("guest")) return reject(409)
       const listing=current.listing
       const key=admit(current,op,secret,player)

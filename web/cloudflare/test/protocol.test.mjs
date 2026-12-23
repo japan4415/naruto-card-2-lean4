@@ -46,6 +46,8 @@ test("public match options are limited to the two seats and supported starting p
   const game={mode:"deal",hostSeat:0,starter:1}
   assert.deepEqual(settings({...game,name:"ignored",invite:"ignored"}),game)
   assert.equal(settings({...game,mode:"scene"}),null)
+  assert.equal(settings({...game,visibility:"friends"}).visibility,"friends")
+  assert.equal(settings({...game,visibility:"private"}),null)
   for(const input of [null,{},1,{...game,mode:"ordered"},{...game,starter:"1"},{...game,hostSeat:2}])
     assert.equal(settings(input),null)
 })

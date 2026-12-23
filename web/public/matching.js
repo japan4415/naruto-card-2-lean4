@@ -5,14 +5,18 @@ const $=s=>document.querySelector(s)
 const seat=(game,i)=>(i===0?"紅":"青")+" ・ "+(game.starter===i?"先攻":"後攻")
 
 export function preferences() {
-  return {mode:"deal",hostSeat:Number($("#hostSeat").value),starter:Number($("#starter").value)}
+  return {mode:"deal",visibility:$("#visibility").value,hostSeat:Number($("#hostSeat").value),starter:Number($("#starter").value)}
 }
 
 export function matching(enter,expired) {
   const lobby=$("#lobby"), rooms=$("#rooms"), info=$("#listStatus")
   let timer, request, previous, hosting
   function options() {
-    $("#scope").textContent=$("#visibility").value==="private" ?
+    const select=$("#visibility")
+    select.querySelector('[value="friends"]').hidden=$("#signedIn").hidden
+    $("#scope").textContent=select.value==="friends" ?
+      "承認済みの友人だけに表示します。招待リンクでも友人だけが参加できます。" :
+      select.value==="private" ?
       "招待リンクを渡した相手だけが参加できます。" :
       $("#signedIn").hidden ? "同じ端末の別タブからロビーに参加できます。" :
       "ログイン中の人にプレイヤー名と対戦条件を公開します。"
@@ -39,7 +43,7 @@ export function matching(enter,expired) {
       const details=document.createElement("span"), join=document.createElement("button")
       item.className="openRoom "+(row.hostSeat===0?"blue":"red")
       name.textContent=row.name
-      details.textContent="初手から"+"　あなたは"+seat(row,1-row.hostSeat)
+      details.textContent=(row.visibility==="friends"?"友人のみ":"初手から")+"　あなたは"+seat(row,1-row.hostSeat)
       join.textContent="参加"
       join.setAttribute("aria-label",row.name+"のロビーに参加")
       join.dataset.room=row.room
@@ -107,7 +111,7 @@ export function matching(enter,expired) {
     }
   }
   function wait(session,game) {
-    hosting=session
+    hosting={...session,visibility:game.visibility}
     $("#hostName").textContent=$("#accountName").textContent || "あなた"
     $("#hostInfo").textContent=seat(game,game.hostSeat)
     $("#guestInfo").textContent=seat(game,1-game.hostSeat)
@@ -126,7 +130,7 @@ export function matching(enter,expired) {
   }
   function published(active) {
     if(hosting?.listed && !$("#inviteTools").hidden)
-      $("#publication").textContent=active?"一覧に公開中":"一覧に未掲載。接続を確認してください"
+      $("#publication").textContent=active?(hosting.visibility==="friends"?"友人に公開中":"一覧に公開中"):"一覧に未掲載。接続を確認してください"
   }
   function pairing() {
     if(!hosting) return

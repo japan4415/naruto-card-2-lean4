@@ -13,19 +13,21 @@ export function parseSignal(seat:Seat, raw:unknown) {
   return {type:m.type as "offer"|"answer",id:m.id,sdp:m.sdp as string}
 }
 
-export type Settings={mode:"deal",hostSeat:0|1,starter:0|1}
+export type Settings={mode:"deal",hostSeat:0|1,starter:0|1,visibility?:"public"|"friends"}
 
 export function settings(value:unknown):Settings|null {
   if(!value || typeof value!=="object") return null
-  const {mode,hostSeat,starter}=value as Partial<Settings>
+  const {mode,hostSeat,starter,visibility}=value as Partial<Settings>
   if(mode!=="deal" || hostSeat!==0 && hostSeat!==1 || starter!==0 && starter!==1) return null
-  return {mode,hostSeat,starter}
+  if(visibility!==undefined && visibility!=="public" && visibility!=="friends") return null
+  return {mode,hostSeat,starter,...(visibility?{visibility}:{})}
 }
 
 export interface Room {
   host:string
   hostPlayer:string
   listing?:string
+  friendsOnly?:boolean
   invite?:string
   guest?:string
   guestPlayer?:string
