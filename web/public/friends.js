@@ -32,7 +32,9 @@ export function friends(refresh,expired) {
       item.append(b)
     }
     if(state==="incoming") button("承認","accept")
-    button(state==="friend"?"削除":state==="incoming"?"辞退":"取消","remove")
+    if(state==="friend") button("削除","remove")
+    else if(state==="incoming") button("辞退","decline")
+    else button("取消","cancel")
     return item
   }
   async function run(action,code) {

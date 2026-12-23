@@ -24,9 +24,12 @@ export async function friends(db:D1Database,me:string,body:{action?:unknown,code
   } else if(action==="accept") {
     query=db.prepare(`UPDATE friendships SET accepted=1 WHERE recipient=? AND accepted=0
       AND sender=(SELECT player FROM friend_codes WHERE code=?)`).bind(me,code)
-  } else if(action==="remove") {
-    query=db.prepare(`DELETE FROM friendships WHERE (sender=? AND recipient=(SELECT player FROM friend_codes WHERE code=?))
-      OR (recipient=? AND sender=(SELECT player FROM friend_codes WHERE code=?))`).bind(me,code,me,code)
+  } else if(action==="remove" || action==="cancel" || action==="decline") {
+    // A stale cancel must not remove a friendship accepted in another tab.
+    query=db.prepare(`DELETE FROM friendships WHERE accepted=? AND
+      ((? AND sender=? AND recipient=(SELECT player FROM friend_codes WHERE code=?))
+      OR (? AND recipient=? AND sender=(SELECT player FROM friend_codes WHERE code=?)))`)
+      .bind(action==="remove",action!=="decline",me,code,action!=="cancel",me,code)
   } else return json(null,400)
   return json({changed:(await query.run()).meta.changes===1})
 }

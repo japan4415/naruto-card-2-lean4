@@ -56,6 +56,7 @@ async function friends(then) {
   await guest.getByText("友人になりました。").waitFor()
   assert.deepEqual((await request(host,"list")).people,[{name:"受取人",state:"friend",code:b}])
   assert.ok(await guest.locator("#lobby").evaluate(e=>e.scrollWidth<=e.clientWidth))
+  assert.equal((await request(host,"cancel",b)).changed,false)
   if(then) await then(host,guest)
   assert.equal((await request(guest,"remove",a)).changed,true)
   assert.deepEqual((await request(host,"list")).people,[])
