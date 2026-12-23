@@ -1,3 +1,4 @@
+import {friendAccess} from "./lobbies.ts"
 import {json} from "./auth.ts"
 import {publicStep,resultText} from "../../public/snapshot.js"
 import type {Room} from "./protocol.ts"
@@ -10,10 +11,10 @@ export async function append(db:D1Database,id:string,room:Room,n:number,raw:unkn
   try {step=publicStep(raw as Parameters<typeof publicStep>[0])} catch {return json(null,400)}
   const result=resultText(step)
   await db.batch([
-    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result) VALUES(?,?,?,?,?,?)
+    db.prepare(`INSERT INTO matches(room,host,guest,updated,latest,result,audience,host_seat) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(room) DO UPDATE SET updated=excluded.updated,latest=excluded.latest,result=excluded.result
       WHERE matches.latest<excluded.latest AND matches.result=''`)
-      .bind(id,room.hostPlayer,room.guestPlayer,Date.now(),n,result),
+      .bind(id,room.hostPlayer,room.guestPlayer,Date.now(),n,result,room.audience ?? "none",room.hostSeat ?? 0),
     db.prepare(`INSERT OR IGNORE INTO steps(room,n,body) SELECT room,?,? FROM matches WHERE room=? AND latest>=?`)
       .bind(n,JSON.stringify(step),id,n)
   ])
@@ -36,4 +37,25 @@ export async function history(db:D1Database,me:string,room?:string,after=-1) {
     WHERE m.room=? AND (m.host=? OR m.guest=?) AND m.updated>=? AND s.n>? ORDER BY s.n LIMIT 40`)
     .bind(room,me,me,cutoff(),after).all<{n:number,body:string}>()
   return json(rows.results.map(r=>({n:r.n,...JSON.parse(r.body)})))
+}
+
+export async function watch(db:D1Database,me:string,room?:string) {
+  const now=Date.now()
+  const scope=`FROM matches m JOIN players h ON h.id=m.host JOIN players g ON g.id=m.guest
+    JOIN steps s ON s.room=m.room AND s.n=m.latest
+    WHERE m.host<>? AND m.guest<>? AND m.updated>?
+    AND (m.audience='public' OR (m.audience='friends' AND ${friendAccess("m.host")}))`
+  const fields="m.room,h.name AS host,g.name AS guest,m.audience,m.host_seat AS seat"
+  const params=[me,me,now-200000,me,me]
+  if(room===undefined) {
+    const rows=await db.prepare(`SELECT ${fields} ${scope} AND m.result='' ORDER BY m.updated DESC LIMIT 40`)
+      .bind(...params).all()
+    return json(rows.results)
+  }
+  // Re-evaluate friendship and participant exclusions on every poll.
+  const row=await db.prepare(`SELECT ${fields},s.body,s.n ${scope} AND m.room=? AND (m.result='' OR m.updated>?)`)
+    .bind(...params,room,now-20000).first<{body:string,n:number}>()
+  if(!row) return json(null)
+  const {body,...info}=row
+  return json({...info,step:JSON.parse(body)})
 }

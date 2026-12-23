@@ -66,6 +66,7 @@ async function friends(then) {
 async function scopes(host,guest) {
   const other=await player(origin,"別の人",false)
   await host.click("#friends summary")
+  for(const p of [host,guest]) await p.check("#watchConsent")
   await host.selectOption("#visibility","friends")
   await host.click("#create")
   await host.getByText("友人に公開中",{exact:true}).waitFor()
@@ -83,7 +84,64 @@ async function scopes(host,guest) {
   await guest.getByText("このまま",{exact:true}).click()
   await host.waitForSelector("#table:not(.opening) .hand")
   assert.deepEqual((await post(other,{op:"history",room})).result,[])
+  assert.equal((await post(other,{op:"watch",room})).result,null)
+  const code=(await post(host,{op:"friends",action:"list"})).result.code
+  const outsider=(await post(other,{op:"friends",action:"list"})).result.code
+  await post(other,{op:"friends",action:"request",code})
+  await post(host,{op:"friends",action:"accept",code:outsider})
+  assert.equal((await post(other,{op:"watch",room})).result.audience,"friends")
+  await post(host,{op:"friends",action:"remove",code:outsider})
+  assert.equal((await post(other,{op:"watch",room})).result,null)
   console.log("PASS friends-only listing, invitation and direct admission")
+}
+
+async function watch() {
+  const host=await player(origin,"対戦者A",false)
+  const guest=await player(origin,"対戦者B",false)
+  const fan=await player(origin,"観戦者",true)
+  const open=async(consent)=>{
+    await host.check("#watchConsent")
+    await host.click("#create")
+    await host.getByText("一覧に公開中",{exact:true}).waitFor()
+    const room=new URL(await host.inputValue("#invite")).hash.slice(6).split(".")[0]
+    assert.equal(await guest.isChecked("#watchConsent"),false)
+    if(consent) await guest.check("#watchConsent")
+    await guest.click("#refresh")
+    await guest.click("button[data-room='"+room+"']")
+    for(const p of [host,guest]) await p.waitForSelector("#table.opening .hand")
+    for(let attempt=0;attempt<20;attempt++) {
+      if((await post(guest,{op:"history",room})).result.length) return room
+      await host.waitForTimeout(250)
+    }
+    assert.fail("The initial position was not saved")
+  }
+  const hidden=await open(false)
+  assert.equal((await post(fan,{op:"watch",room:hidden})).result,null)
+  for(const p of [host,guest]) {
+    await p.click("#connect")
+    await p.click("#exitRoom")
+    await p.waitForSelector("#finder")
+  }
+  const room=await open(true)
+  const list=(await post(fan,{op:"watch"})).result
+  assert.ok(list.some(r=>r.room===room) && !list.some(r=>r.room===hidden))
+  assert.deepEqual((await post(fan,{op:"history",room})).result,[])
+  await fan.click("#live summary")
+  await fan.locator("#liveList button").filter({hasText:"対戦者A"}).first().click()
+  await fan.waitForSelector("#publicBoard .sheet")
+  assert.equal(await fan.isVisible("#playback"),false)
+  assert.match(await fan.textContent("#moment"),/初手の確認/)
+  for(const p of [host,guest]) await p.getByText("このまま",{exact:true}).click()
+  await fan.waitForFunction(()=>document.querySelector("#publicBoard").innerText.includes("6 枚"))
+  assert.equal(await fan.locator("#publicBoard .hand,#publicBoard [data-pay],#publicBoard .back img").count(),0)
+  assert.ok(await fan.locator("#viewer").evaluate(e=>e.scrollWidth<=e.clientWidth))
+  guest.once("dialog",dialog=>dialog.accept())
+  await guest.click("#surrender")
+  await fan.getByText("対戦終了",{exact:true}).waitFor()
+  assert.match(await fan.textContent("#moment"),/サレンダー/)
+  await fan.click("#closeViewer")
+  assert.ok(!(await post(fan,{op:"watch"})).result.some(r=>r.room===room))
+  console.log("PASS bilateral consent, read-only live board, updates, result and match privacy")
 }
 
 async function lifecycle() {
@@ -229,6 +287,7 @@ async function online() {
 
 try {
   if(process.argv.includes("--lifecycle")) await lifecycle()
+  else if(process.argv.includes("--watch")) await watch()
   else if(process.argv.includes("--scopes")) await friends(scopes)
   else if(process.argv.includes("--friends")) await friends()
   else await online()
