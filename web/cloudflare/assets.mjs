@@ -47,4 +47,23 @@ for(const [name,data] of files) {
   await mkdir(dirname(join(output,name)),{recursive:true})
   await writeFile(join(output,name),data)
 }
+// Use the same validated runtime and package order for the Worker build.
+// Workers instantiate a statically imported Wasm module. No dynamic compilation.
+const generated=join(here,".cloudflare/table")
+const root="engine/"+dirname(config.program)+"/"
+const bundle=JSON.parse(files.get("engine/"+config.program))
+const runtime=JSON.parse(files.get("engine/"+config.runtime))
+const {compatibility}=bundle.descriptor
+if(JSON.stringify(compatibility)!==JSON.stringify(runtime.descriptor.compatibility))
+  throw Error("Incompatible program and runtime")
+const set=JSON.parse(files.get(root+"program.irpkg-set.json"))
+const packages=set.packages.map(({path,byteLength,sha256})=>{
+  const bytes=files.get(root+path)
+  if(!bytes || bytes.length!==byteLength || createHash("sha256").update(bytes).digest("hex")!==sha256)
+    throw Error("Invalid package member "+path)
+  return bytes.toString("base64")
+})
+await mkdir(generated,{recursive:true})
+await writeFile(join(generated,"runtime.wasm"),files.get("engine/"+dirname(config.runtime)+"/runtime.wasm"))
+await writeFile(join(generated,"program.json"),JSON.stringify({compatibility,packages,id:bundle.contentId}))
 console.log("Prepared",files.size,"files for Workers Static Assets")
