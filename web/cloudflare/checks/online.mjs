@@ -175,6 +175,8 @@ async function authority() {
   assert.deepEqual(a.view.other.hand,[])
   assert.ok(a.remaining>0 && a.remaining<=180000)
   assert.equal(a.matchId,b.matchId)
+  const initial=(await post(guest,{op:"active"})).result.find(m=>m.room===room)
+  assert.ok(Number.isSafeInteger(initial.elapsedMs) && initial.elapsedMs>=0)
   await host.evaluate(({matchId,seq})=>seatSocket.send(JSON.stringify({
     type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
   })),a)
@@ -195,6 +197,7 @@ async function authority() {
     console.log("PASS durable alarm recorded one timeout with both seats closed")
     return
   }
+  await guest.waitForTimeout(1050)
   await guest.evaluate(({matchId,seq})=>seatSocket.send(JSON.stringify({
     type:"intent",matchId,baseSeq:seq,requestId:1,action:{kind:"keep"}
   })),b)
@@ -204,7 +207,9 @@ async function authority() {
   const row=(await post(returning,{op:"active"})).result.find(m=>m.room===room)
   assert.equal(row.seat,0)
   assert.equal(row.name,"時計の青")
-  assert.deepEqual(Object.keys(row).sort(),["expires","name","room","seat","updated"])
+  assert.deepEqual(Object.keys(row).sort(),["elapsedMs","expires","name","room","seat","updated"])
+  assert.ok(row.updated>initial.updated)
+  assert.ok(row.elapsedMs>=initial.elapsedMs+1000)
   const outsider=await player(origin,"別のプレイヤー",false)
   assert.equal((await post(outsider,{op:"recover",room})).status,403)
   assert.deepEqual((await post(outsider,{op:"active"})).result,[])

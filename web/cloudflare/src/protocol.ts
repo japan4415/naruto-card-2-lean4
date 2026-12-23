@@ -30,7 +30,7 @@ export interface Room {
   friendsOnly?:boolean
   audience?:"public"|"friends"
   hostSeat?:0|1
-  managed?:{id:string,starter:0|1}
+  managed?:{id:string,starter:0|1,started?:number}
   invite?:string
   guest?:string
   guestPlayer?:string
@@ -63,6 +63,7 @@ export function admit(room:Room, op:string, secret:unknown, player:string) {
     delete room.listing
     room.guest=token()
     room.guestPlayer=player
+    if(room.managed) room.managed.started=Date.now()
     return room.guest
   }
   return op==="resume" && isToken(secret) && seatFor(room,secret,player)==="guest" ? secret : null

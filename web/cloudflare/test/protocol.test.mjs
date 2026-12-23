@@ -43,6 +43,25 @@ test("a closed browser can recover its own managed seat only",()=>{
   assert.equal(reclaim({...room,expires:Date.now()},"b"),null)
 })
 
+test("the match clock starts once when the second seat is taken",t=>{
+  t.mock.timers.enable({apis:["Date"],now:100000})
+  for(const op of ["join","enter"]) {
+    const room={host:token(),hostPlayer:"a",listing:token(),invite:token(),
+      managed:{id:token(),starter:0},expires:Date.now()+60000}
+    assert.equal(admit(room,"join",token(),"b"),null)
+    assert.equal(room.managed.started,undefined)
+    t.mock.timers.tick(5000)
+    const start=Date.now()
+    const guest=admit(room,op,room.invite,"b")
+    assert.ok(guest)
+    assert.equal(room.managed.started,start)
+    t.mock.timers.tick(10000)
+    assert.equal(admit(room,"resume",guest,"b"),guest)
+    assert.equal(reclaim(room,"a"),"host")
+    assert.equal(room.managed.started,start)
+  }
+})
+
 test("a listed seat can be claimed once, through the list or an invitation",()=>{
   const invite=token(), listing=token()
   const room={host:token(),hostPlayer:"host",invite,listing,expires:Date.now()+60000}
