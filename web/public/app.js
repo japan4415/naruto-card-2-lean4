@@ -13,7 +13,7 @@ const tell = message => $("#notice").textContent = message
 const fresh = () => ({source:"",kind:"",cost:[],targets:[]})
 let match, frame, local = true, sending = false, connected = true, ui = fresh(), hand = []
 let sendRemote, disconnect, lastRequest = 0
-let drawTimer, clockTimer, due
+let drawTimer, clockTimer, due, feedbackTimer
 const handOrder = [null,null]
 const modes = {main:"メイン",window:"カットイン",choice:"効果の選択",won:"対戦終了"}
 const prompts = {top:"山札の上に戻す手札を選びます",exile:"除外する手札を選びます",
@@ -212,7 +212,7 @@ function tick() {
   const clock=$("#clock")
   clock.hidden=due==null
   if(clock.hidden) return
-  const seconds=Math.max(0,Math.ceil((due-Date.now())/1000))
+  const seconds=Math.max(0,Math.ceil((due-performance.now())/1000))
   const who=frame.opening ? (frame.ready?"相手":"初手") : ownTurn()?"あなた":"相手"
   clock.textContent=who+"　残り "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")
   clock.classList.toggle("urgent",seconds<=30)
@@ -225,7 +225,7 @@ function receive(next) {
   drawTimer=undefined
   const previous = frame
   frame=next
-  due=next.remaining==null?null:Date.now()+next.remaining
+  due=next.remaining==null?null:performance.now()+next.remaining
   tick()
   ui=fresh()
   const self=next.view.self
@@ -258,6 +258,8 @@ function localFrame(seat,f) {
 }
 function reset() {
   clearInterval(clockTimer)
+  clearTimeout(feedbackTimer)
+  $("#peerStatus").hidden=true
   due=null
   $("#clock").hidden=true
   $("#surrender").hidden=true
@@ -584,7 +586,7 @@ $("#practice").onclose=()=>{
 const lobby=$("#lobby")
 const locationHash=()=>new URLSearchParams(location.hash.slice(1))
 const showArchives=archives()
-const directory=matching(room=>initiate(false,room),()=>showLobby())
+const directory=matching(room=>initiate(false,room),()=>showLobby(),room=>initiate(false,undefined,room))
 const refreshAccount=accounts(()=>{
   if(local) return
   const room=locationHash().get("room")
@@ -606,7 +608,7 @@ function renderLobby() {
   directory.screen(view)
   showArchives(local && view==="find")
   if(local && !frame) $("#back").textContent="練習を始める"
-  $("#logout").textContent=local ? "ログアウト" : "対戦を終了してログアウト"
+  $("#logout").textContent=local ? "ログアウト" : "退席してログアウト"
 }
 function showLobby() {
   $("#lobbyError").textContent=""
@@ -625,7 +627,7 @@ function waiting() {
   $("#log summary").textContent="対戦履歴"
 }
 
-async function connect(host,openRoom) {
+async function connect(host,openRoom,recoverRoom) {
   if(!globalThis.isSecureContext || !globalThis.RTCPeerConnection) {
     throw Error("HTTPS または localhost で WebRTC 対応ブラウザを使用してください。")
   }
@@ -635,22 +637,31 @@ async function connect(host,openRoom) {
   const params=locationHash()
   let session
   const watch=$("#watchConsent").checked
-  if(host) session=await signal({op:"create",watch,listing:$("#visibility").value==="private"?undefined:gameOptions})
-  else if(params.has("room")){
-    const room=params.get("room")
-    session=await signal({op:"resume",room,secret:sessionStorage.getItem("seat:"+room)})
+  const creating=host
+  if(creating) session=await signal({
+    op:"create",watch,managed:true,game:{mode,hostSeat,starter},
+    listing:gameOptions.visibility==="private"?undefined:gameOptions
+  })
+  else if(recoverRoom || params.has("room")){
+    const room=recoverRoom || params.get("room")
+    const secret=sessionStorage.getItem("seat:"+room)
+    session=await signal({op:recoverRoom || !secret?"recover":"resume",room,secret,managed:true})
+    host=!!session.host
   } else {
     const [room,secret]=openRoom?[openRoom]:params.get("join").split(".")
-    session=await signal({op:openRoom?"enter":"join",room,secret,watch})
-    sessionStorage.setItem("seat:"+room,session.secret)
-    history.replaceState(null,"","#room="+room)
+    session=await signal({op:openRoom?"enter":"join",room,secret,watch,managed:true})
   }
+  function remember() {
+    sessionStorage.setItem("seat:"+session.room,session.secret)
+    history.replaceState(null,"","#room="+session.room)
+  }
+  if(!creating) remember()
   reset()
   local=false
   connected=false
   waiting()
   status("接続待ち")
-  if(host) {
+  if(creating) {
     clearInvite()
     $("#connect").textContent="対戦ロビー"
     $("#logout").textContent="待機を終了してログアウト"
@@ -662,7 +673,7 @@ async function connect(host,openRoom) {
   }
   let pending, synced=false
   const pendingKey="pending:"+session.room
-  const game = host ? new Match(engine(),(seat,f)=>{
+  const game = host && !session.managed ? new Match(engine(),(seat,f)=>{
     if(match!==game || (!synced && !f.result))return
     if(seat===hostSeat) receive(f)
     else if(connected) wire.write(f)
@@ -670,14 +681,38 @@ async function connect(host,openRoom) {
   if(game && session.socket) game.record=record(session.room,session)
   match=game
   clockTimer=setInterval(()=>{game?.expire();tick()},500)
-  let initializing
+  let initializing, direct=false
+  const peerStatus=$("#peerStatus")
+  function showConnection() {
+    clearTimeout(feedbackTimer)
+    peerStatus.hidden=!session.managed || !synced
+    peerStatus.textContent=direct?"相手と接続済み":"サーバーに接続済み"
+  }
+  function joined() {
+    directory.clear()
+    status(host?"通信 ・ ホスト":"通信 ・ ゲスト")
+    $("#connect").textContent="通信対戦"
+    lobby.close()
+  }
   const wire=link(session,host,{
+    peer(active){direct=active;showConnection()},
+    submitted(seq){
+      if(!synced || !frame || frame.seq!==seq || frame.opening || frame.result || frame.view.winner!=null || ownTurn()) return
+      peerStatus.textContent="相手が操作を送信しました"
+      clearTimeout(feedbackTimer)
+      feedbackTimer=setTimeout(showConnection,1200)
+    },
     matching:directory.pairing,
     published:directory.published,
-    error:message=>{tell(message);$("#lobbyError").textContent=message},
+    error:(message,closed)=>{
+      if(closed) status("接続終了")
+      tell(message)
+      $("#lobbyError").textContent=message
+    },
     offline(){
       if(game)game.connected=false
       synced=false
+      showConnection()
       connected=false
       status("再接続中")
       release()
@@ -687,10 +722,7 @@ async function connect(host,openRoom) {
       render()
     },
     async online(){
-      directory.clear()
-      status(host?"通信 ・ ホスト":"通信 ・ ゲスト")
-      $("#connect").textContent="通信対戦"
-      lobby.close()
+      joined()
       if(!game)return
       game.connected=true
       initializing ??= game.open(mode,starter)
@@ -702,7 +734,7 @@ async function connect(host,openRoom) {
       receive(game.frame(hostSeat))
     },
     async message(data,reply) {
-      if(host) {
+      if(game) {
         if (synced && data?.type==="resync" && data.matchId===game.id) {
           await game.tail
           reply(game.snapshot(guestSeat))
@@ -716,6 +748,11 @@ async function connect(host,openRoom) {
         const unconfirmed=sessionStorage.getItem(pendingKey)
         lastRequest=Math.max(lastRequest,data.last)
         synced=connected=true
+        if(session.managed) {
+          remember()
+          joined()
+          showConnection()
+        }
         receive(data.frame)
         if(unconfirmed) {
           const accepted=Number(unconfirmed)===data.last && data.receipt?.ok
@@ -728,7 +765,7 @@ async function connect(host,openRoom) {
         }
       } else if(synced && data.type==="frame") {
         const decision=delivery(frame,data)
-        if(decision==="apply")receive(data)
+        if(decision==="apply") {showConnection();receive(data)}
         if(decision==="sync") {
           synced=connected=false
           release()
@@ -742,7 +779,7 @@ async function connect(host,openRoom) {
       }
     }
   })
-  sendRemote=request=>host ? game.submit(hostSeat,request) : new Promise(resolve=>{
+  sendRemote=request=>game ? game.submit(hostSeat,request) : new Promise(resolve=>{
     sessionStorage.setItem(pendingKey,String(request.requestId))
     pending={id:request.requestId,resolve}
     if(!wire.write(request)){sessionStorage.removeItem(pendingKey);pending=null;resolve({error:"illegal",message:"接続を確認してください。"})}
@@ -753,15 +790,15 @@ async function connect(host,openRoom) {
   }
 }
 let joining=false
-async function initiate(host,openRoom){
+async function initiate(host,openRoom,recoverRoom){
   if(joining) return
   joining=true
   $("#online").inert=true
   $("#create").disabled=$("#join").disabled=true
   $("#lobbyError").textContent=""
-  try {await connect(host,openRoom)} catch(e) {
+  try {await connect(host,openRoom,recoverRoom)} catch(e) {
     if(e.status===401 || !lobby.open) showLobby()
-    else if(openRoom) directory.refresh()
+    else if(openRoom || recoverRoom) directory.refresh()
     $("#lobbyError").textContent=e.message
     tell(e.message)
   }
@@ -797,7 +834,7 @@ $("#exitRoom").onclick=backToDirectory
 $("#connect").hidden=false
 $("#connect").onclick=showLobby
 $("#create").onclick=()=>initiate(true)
-$("#join").onclick=()=>initiate(false)
+$("#join").onclick=()=>initiate(false,undefined,locationHash().get("room"))
 $("#copy").onclick=async()=>{
   $("#invite").select()
   try {await navigator.clipboard.writeText($("#invite").value);$("#lobbyError").textContent="コピーしました"}

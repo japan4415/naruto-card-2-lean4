@@ -40,6 +40,7 @@
       <button id="expand" aria-haspopup="dialog">札を拡大</button>
     </div>
     <div id="clock" role="timer" hidden></div>
+    <div id="peerStatus" hidden></div>
     <button id="surrender" hidden>サレンダー</button>
     <div id="delta" role="status"></div>
     <div id="panel"></div>
@@ -105,6 +106,11 @@
     <button id="logout">ログアウト</button>
   </details>
   <div id="online" hidden>
+    <section id="recoverable" aria-labelledby="recoverTitle" hidden>
+      <h3 id="recoverTitle">進行中の対戦</h3>
+      <p>タブを閉じている間も制限時間は進みます。復帰すると別のタブの接続は切れます。</p>
+      <div id="currentGames"></div>
+    </section>
     <details id="friends" hidden>
       <summary>友人と申請</summary>
       <label for="friendCode">あなたの友人コード</label>
@@ -165,9 +171,9 @@
       </div>
       <button id="withdraw">募集を取り消す</button>
     </section>
-    <p id="matchInfo">操作の制限時間は1回3分です。公開盤面を対戦ログに保存します。ホストは両者の手札と山札を確認できます。接続情報は相手と共有されます。信頼できる相手と遊んでください。</p>
+    <p id="matchInfo"></p>
     <button id="join" class="primary" hidden>対戦に参加する</button>
-    <button id="exitRoom" hidden>対戦を終了して一覧へ</button>
+    <button id="exitRoom" hidden>退席してロビーへ</button>
   </div>
   <details id="archives" hidden>
     <summary>保存した対戦ログ</summary>

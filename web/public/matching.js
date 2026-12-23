@@ -9,7 +9,7 @@ export function preferences() {
   return {mode:"deal",visibility:$("#visibility").value,hostSeat:Number($("#hostSeat").value),starter:Number($("#starter").value)}
 }
 
-export function matching(enter,expired) {
+export function matching(enter,expired,recover) {
   const lobby=$("#lobby"), rooms=$("#rooms"), info=$("#listStatus")
   let timer, request, previous, hosting
   function options() {
@@ -54,6 +54,29 @@ export function matching(enter,expired) {
       if(focus===row.room) join.focus({preventScroll:true})
     }
   }
+  let lastActive
+  function recoverable(rows) {
+    const index=JSON.stringify(rows)
+    if(lastActive===index) return
+    lastActive=index
+    const box=$("#recoverable"),list=$("#currentGames")
+    const focus=document.activeElement?.dataset.recover
+    list.replaceChildren()
+    box.hidden=!rows.length
+    for(const row of rows) {
+      const button=document.createElement("button")
+      const name=document.createElement("strong"), label=document.createElement("span")
+      const time=new Date(row.updated).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})
+      button.dataset.recover=row.room
+      name.textContent="対 "+row.name
+      label.textContent=(row.seat?"青":"紅")+"の席　"+time+" 更新　復帰する"
+      button.append(name,label)
+      button.onclick=()=>recover(row.room)
+      list.append(button)
+      if(focus===row.room) button.focus({preventScroll:true})
+    }
+  }
+
   function stop() {
     clearTimeout(timer)
     request?.abort()
@@ -70,9 +93,13 @@ export function matching(enter,expired) {
     const {signal:abort}=request
     $("#refresh").disabled=true
     try {
-      const rows=await signal({op:"list"},abort)
+      const [rows,active]=await Promise.all([
+        signal({op:"list"},abort),
+        $("#signedIn").hidden?[]:signal({op:"active"},abort)
+      ])
       if(abort.aborted) return
       render(rows)
+      recoverable(active)
       info.textContent="10秒ごとに自動更新"
     } catch(error) {
       if(abort.aborted) return
@@ -100,6 +127,7 @@ export function matching(enter,expired) {
     showFriends(view==="find" && signedIn)
     stop()
     previous=null
+    recoverable([])
     rooms.replaceChildren()
     $("#finder").hidden=view!=="find"
     $("#roomLink").hidden=view!=="wait"
@@ -107,6 +135,9 @@ export function matching(enter,expired) {
     $("#join").textContent=view==="resume"?"対戦に復帰する":"対戦に参加する"
     $("#exitRoom").hidden=view!=="active"
     $("#matchInfo").hidden=view==="wait"
+    $("#matchInfo").textContent=signedIn ?
+      "操作は1回3分です。退席中も時間は進みます。同じアカウントでロビーから復帰できます。公開盤面を対戦ログに保存します。接続情報は相手と共有されます。" :
+      "端末内検査ではホストが両者の手札と山札を管理します。ホストのタブを閉じると対戦は終了します。"
     $("#back").textContent=view==="wait"?"待機したまま閉じる":"戻る"
     $("#lobbyTitle").textContent=view==="find"?"対戦ロビー":view==="wait"?"対戦ロビー":"通信対戦"
     if(view==="find") {
@@ -149,6 +180,7 @@ export function matching(enter,expired) {
   function clear() {
     stop()
     hosting=null
+    recoverable([])
     $("#hostName").textContent=""
     $("#invite").value=""
   }
